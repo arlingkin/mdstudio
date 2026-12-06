@@ -14,7 +14,7 @@ let accent = ACCENTS.includes(LS.get('mdstudio-accent', 'lime')) ? LS.get('mdstu
 const t = (k, v = {}) => {
   const e = T[k];
   let s = e ? (e[lang] || e.en) : k;
-  for (const x in v) s = s.replace('{' + x + '}', v[x]);
+  for (const x in v) s = s.replace('{' + x + '}', () => v[x]);
   return s;
 };
 
@@ -734,9 +734,11 @@ function renderTabs() {
 const dirState = new Map(), sel = new Set();
 const RM_IC = '<svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#trash-2"/></svg>';
 let selMode = false;
-const under = pre => [...S.files.keys()].filter(p => p.startsWith(pre + '/'));
+let mdOnly = LS.get('mdstudio-mdonly', '0') === '1';
+const visiblePaths = () => [...S.files.keys()].filter(p => !mdOnly || isMd(p));
+const under = pre => visiblePaths().filter(p => p.startsWith(pre + '/'));
 function syncSel() {
-  for (const p of sel) if (!S.files.has(p)) sel.delete(p);
+  for (const p of sel) if (!S.files.has(p) || (mdOnly && !isMd(p))) sel.delete(p);
   $$('.pk', tree).forEach(c => {
     const l = c.dataset.prefix ? under(c.dataset.prefix) : [c.dataset.path], n = l.filter(p => sel.has(p)).length;
     c.checked = n > 0 && n === l.length;
@@ -745,15 +747,24 @@ function syncSel() {
   $('#btn-sel').setAttribute('aria-pressed', selMode);
   $('#sel-bar').hidden = !selMode;
   $('#btn-seldel').disabled = !sel.size;
-  const all = S.files.size > 0 && sel.size === S.files.size, sa = $('#sel-all');
+  const vis = visiblePaths(), all = vis.length > 0 && sel.size === vis.length, sa = $('#sel-all');
   sa.dataset.i18n = all ? 'sel.none' : 'sel.all';
   sa.textContent = t(sa.dataset.i18n);
   $('#sel-n').textContent = sel.size ? ' ' + sel.size : '';
 }
 function setSel(on) { selMode = on; if (!on) sel.clear(); renderTree(); }
+function setMdOnly(on, say) {
+  mdOnly = !!on;
+  LS.set('mdstudio-mdonly', mdOnly ? '1' : '0');
+  const btn = $('#btn-mdonly');
+  if (btn) btn.setAttribute('aria-pressed', mdOnly);
+  if (mdOnly) for (const p of [...sel]) if (!isMd(p)) sel.delete(p);
+  renderTree();
+  if (say) toast(t(mdOnly ? 'tree.mdonly.on' : 'tree.mdonly.off'));
+}
 function renderTree() {
   const root = {};
-  for (const p of [...S.files.keys()].sort()) {
+  for (const p of visiblePaths().sort()) {
     let n = root;
     const parts = p.split('/');
     parts.forEach((s, i) => { n = n[s] ??= i === parts.length - 1 ? p : {}; });
@@ -800,7 +811,20 @@ function renderTree() {
     return ul;
   };
   if (Object.keys(root).length) tree.replaceChildren(build(root));
-  else { const p = document.createElement('p'); p.className = 'empty-tree'; p.textContent = t('tree.empty'); tree.replaceChildren(p); }
+  else {
+    const p = document.createElement('p');
+    p.className = 'empty-tree';
+    p.textContent = t(S.files.size && mdOnly ? 'tree.nomd' : 'tree.empty');
+    if (S.files.size && mdOnly) {
+      const rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = 'btn tree-reset';
+      rb.textContent = t('tree.showall');
+      rb.addEventListener('click', () => setMdOnly(false, true));
+      p.append(' ', rb);
+    }
+    tree.replaceChildren(p);
+  }
   tree.classList.toggle('selecting', selMode);
   syncSel();
 }
@@ -886,10 +910,12 @@ function setAccent(a, say) {
 }
 function syncPrefs() {
   const th = LS.get('mdstudio-theme', 'dark') === 'light' ? 'light' : 'dark', ac = LS.get('mdstudio-accent', 'lime');
+  const mo = LS.get('mdstudio-mdonly', '0') === '1';
   if (th !== theme) { theme = th; document.documentElement.dataset.theme = th; render(); }
   if (ACCENTS.includes(ac) && ac !== accent) { accent = ac; document.documentElement.dataset.accent = ac; }
+  if (mo !== mdOnly) setMdOnly(mo);
 }
-addEventListener('storage', e => { if (!e.key || e.key === 'mdstudio-theme' || e.key === 'mdstudio-accent') syncPrefs(); });
+addEventListener('storage', e => { if (!e.key || e.key === 'mdstudio-theme' || e.key === 'mdstudio-accent' || e.key === 'mdstudio-mdonly') syncPrefs(); });
 addEventListener('pageshow', e => { if (e.persisted) syncPrefs(); });
 function setMode(m) {
   app.dataset.mode = m;
@@ -912,7 +938,8 @@ ta.addEventListener('input', () => {
   clearTimeout(tr);
   tr = setTimeout(render, 80);
 });
-ta.addEventListener('scroll', () => { const h = $('#hl'); h.scrollTop = ta.scrollTop; h.scrollLeft = ta.scrollLeft; });
+const hlEl = $('#hl');
+ta.addEventListener('scroll', () => { hlEl.scrollTop = ta.scrollTop; hlEl.scrollLeft = ta.scrollLeft; });
 ta.addEventListener('keydown', e => {
   if (e.key === 'Tab' && app.dataset.kind === 'code' && !ta.readOnly && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
@@ -943,12 +970,13 @@ tree.addEventListener('click', e => {
   if (b && selMode) { sel.has(b.dataset.path) ? sel.delete(b.dataset.path) : sel.add(b.dataset.path); syncSel(); }
   else if (b) openTab(b.dataset.path);
 });
+$('#btn-mdonly').addEventListener('click', () => setMdOnly(!mdOnly, true));
 $('#btn-sel').addEventListener('click', () => setSel(!selMode));
 $('#btn-seldel').addEventListener('click', () => { if (removeFiles([...sel])) setSel(false); });
 $('#btn-selall').addEventListener('click', () => {
-  const all = sel.size === S.files.size;
+  const vis = visiblePaths(), all = vis.length > 0 && sel.size === vis.length;
   sel.clear();
-  if (!all) for (const p of S.files.keys()) sel.add(p);
+  if (!all) for (const p of vis) sel.add(p);
   syncSel();
 });
 $('#btn-seldone').addEventListener('click', () => setSel(false));
@@ -1029,10 +1057,11 @@ const SAMPLE = [
   '| key | values |', '| --- | --- |', '| layout | narrow, wide |', '| toc | true, false |', ''
 ].join('\n');
 
-window.MD = { S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, BIN, MAXB, errMsg, drive: { DriveSource, dapi, driveToken, G, FOLDER } };
+window.MD = { $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, drive: { DriveSource, dapi, driveToken, G, FOLDER } };
 MD.ready = (async function init() {
   applyI18n();
   $('#btn-auto').setAttribute('aria-pressed', auto);
+  $('#btn-mdonly').setAttribute('aria-pressed', mdOnly);
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.accent = accent;
   setMode(['editor', 'split', 'preview'].includes(LS.get('mdstudio-mode', 'split')) ? LS.get('mdstudio-mode', 'split') : 'split');

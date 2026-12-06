@@ -1,10 +1,12 @@
 (() => {
 'use strict';
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const LS = {
-  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+const { $, $$, LS } = window.MD || {
+  $: (s, r = document) => r.querySelector(s),
+  $$: (s, r = document) => [...r.querySelectorAll(s)],
+  LS: {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  }
 };
 const app = $('#app'), ta = $('#ta'), pv = $('#pv'), panes = $('.panes'), body = document.body;
 const mq = matchMedia('(max-width: 800px)');
@@ -29,6 +31,31 @@ function setSide(on) {
 }
 sideBtn.addEventListener('click', () => setSide(app.classList.contains('side-off')));
 setSide(LS.get('mdstudio-side', '1') !== '0');
+
+/* markdown formatting helper visibility */
+const fmtBtn = $('#btn-fmt');
+let fmtHidden = LS.get('mdstudio-fmt-hide', '0') === '1';
+function setFmtHidden(hide, say) {
+  fmtHidden = !!hide;
+  app.classList.toggle('fmt-off', fmtHidden);
+  if (fmtBtn) {
+    const label = t(fmtHidden ? 'fmt.show' : 'fmt.hide');
+    fmtBtn.setAttribute('aria-pressed', fmtHidden);
+    fmtBtn.setAttribute('aria-label', label);
+    fmtBtn.title = label;
+  }
+  LS.set('mdstudio-fmt-hide', fmtHidden ? '1' : '0');
+  if (say && window.MD) MD.toast(t(fmtHidden ? 'fmt.hidden' : 'fmt.shown'));
+}
+if (fmtBtn) fmtBtn.addEventListener('click', () => setFmtHidden(!fmtHidden, true));
+setFmtHidden(fmtHidden);
+addEventListener('storage', e => {
+  if (!e.key || e.key === 'mdstudio-fmt-hide') setFmtHidden(LS.get('mdstudio-fmt-hide', '0') === '1');
+});
+addEventListener('pageshow', e => {
+  if (e.persisted) setFmtHidden(LS.get('mdstudio-fmt-hide', '0') === '1');
+});
+if (window.MD) { MD.setFmtHidden = setFmtHidden; MD.isFmtHidden = () => fmtHidden; }
 
 /* mobile: actions sheet + bottom nav */
 const more = $('#btn-more');
@@ -298,6 +325,8 @@ function commands() {
   add('eye', t('mode.preview'), () => $('#modes [data-mode="preview"]').click());
   add('sun-moon', t('act.theme'), click('btn-theme'));
   add('palette', t('act.accent'), click('btn-accent'));
+  add('filter', t('tree.mdonly'), () => MD.setMdOnly(!MD.isMdOnly(), true), '', t('tree.title'));
+  add('type', t(fmtHidden ? 'fmt.show' : 'fmt.hide'), () => setFmtHidden(!fmtHidden, true), '', t('p.fmt'));
   add('languages', t('act.lang'), click('btn-lang'));
   if (!mq.matches) {
     add('panel-left', t('p.side'), () => setSide(app.classList.contains('side-off')), 'Ctrl+\\');
@@ -388,6 +417,6 @@ document.addEventListener('keydown', e => {
 });
 
 $('#btn-auto').addEventListener('click', () => MD.toast(t('msg.autonote')));
-$('#btn-lang').addEventListener('click', () => setTimeout(() => { titles(); upd(); }, 0));
-(window.MD ? MD.ready : Promise.resolve()).then(() => { titles(); syncNav(); upd(); });
+$('#btn-lang').addEventListener('click', () => setTimeout(() => { setFmtHidden(fmtHidden); titles(); upd(); }, 0));
+(window.MD ? MD.ready : Promise.resolve()).then(() => { setFmtHidden(fmtHidden); titles(); syncNav(); upd(); });
 })();

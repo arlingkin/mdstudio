@@ -1,7 +1,6 @@
 (() => {
 'use strict';
-const M = window.MD, { S, t, toast, persist, DB } = M;
-const $ = s => document.querySelector(s);
+const M = window.MD, { $, S, t, toast, persist, DB, dirOf, joinP } = M;
 const NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, REPO = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/, REF = /^[A-Za-z0-9._-]{1,100}$/;
 const safePath = p => p.split('/').every(s => s && s !== '.' && s !== '..' && !/[\\\0]/.test(s));
 function parseGh(raw) {
@@ -20,8 +19,6 @@ M.parseGh = parseGh;
 
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 const ext = p => (/\.([^./]+)$/.exec(p) || [, ''])[1].toLowerCase();
-const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
-const join = (dir, rel) => { const out = dir.split('/').filter(Boolean); for (const s of rel.split('/')) { if (s === '..') out.pop(); else if (s && s !== '.') out.push(s); } return out.join('/'); };
 const GM = { ghrate: 'gh.err.rate', ghnotfound: 'gh.err.notfound', ghdenied: 'gh.err.denied', ghconflict: 'gh.err.conflict' };
 const gm = e => GM[e.message] ? t(GM[e.message]) : M.errMsg(e);
 const groups = new Map();
@@ -228,7 +225,7 @@ async function runPreview() {
   };
   const resolve = async (ref, from, depth) => {
     if (!ref || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref)) return null;
-    const rel = ref.split(/[?#]/)[0], p = rel[0] === '/' ? join(root, rel.slice(1)) : join(from, rel);
+    const rel = ref.split(/[?#]/)[0], p = rel[0] === '/' ? joinP(root, rel.slice(1)) : joinP(from, rel);
     return root && p !== root && !p.startsWith(root + '/') ? null : load(p, depth);
   };
   const rewriteCss = async (css, from, depth) => {
