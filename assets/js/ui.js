@@ -417,6 +417,6 @@ document.addEventListener('keydown', e => {
 });
 
 $('#btn-auto').addEventListener('click', () => MD.toast(t('msg.autonote')));
-$('#btn-lang').addEventListener('click', () => setTimeout(() => { setFmtHidden(fmtHidden); titles(); upd(); }, 0));
+$('#btn-lang').addEventListener('click', () => setTimeout(() => { setFmtHidden(fmtHidden); titles(); upd(); if (window.MD && MD.renderRate) MD.renderRate(); }, 0));
 (window.MD ? MD.ready : Promise.resolve()).then(() => { setFmtHidden(fmtHidden); titles(); syncNav(); upd(); });
 })();

@@ -27,10 +27,61 @@ let tok = '';
 try { tok = sessionStorage.getItem('mdstudio-ghtok') || ''; } catch {}
 const need = () => { $('#gh-tok').open = true; };
 
+const RATE_KEY = 'mdstudio-ghrate';
+const readSavedRate = () => {
+  try {
+    const r = JSON.parse(localStorage.getItem(RATE_KEY) || 'null');
+    if (r && typeof r === 'object') return { rem: r.rem ?? null, limit: r.limit ?? null, reset: Number(r.reset) || 0 };
+  } catch {}
+  return { rem: null, limit: null, reset: 0 };
+};
+let rate = readSavedRate(), rateTimer = 0;
+const saveRate = () => { try { localStorage.setItem(RATE_KEY, JSON.stringify(rate)); } catch {} };
+const stopRateTimer = () => { if (rateTimer) { clearInterval(rateTimer); rateTimer = 0; } };
+const fmtTimer = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+};
+function renderRate() {
+  const el = $('#gh-rate');
+  if (!el) return;
+  const defLim = tok ? 5000 : 60;
+  if (rate.reset > 0 && rate.reset <= Date.now()) {
+    rate.rem = rate.limit || defLim;
+    rate.reset = 0;
+    saveRate();
+    stopRateTimer();
+  }
+  const lim = rate.limit || defLim;
+  const rem = rate.rem !== null ? rate.rem : lim;
+  if (rate.reset > Date.now()) {
+    el.textContent = t('gh.rate.t', { n: rem, l: lim, t: fmtTimer(rate.reset - Date.now()) });
+    if (!rateTimer) rateTimer = setInterval(renderRate, 1000);
+  } else {
+    el.textContent = t('gh.rate', { n: rem, l: lim });
+    stopRateTimer();
+  }
+  el.dataset.low = rem <= 10 ? '1' : '';
+}
+function readRateHeaders(r) {
+  const remH = r.headers.get('X-RateLimit-Remaining');
+  const limH = r.headers.get('X-RateLimit-Limit');
+  const rstH = r.headers.get('X-RateLimit-Reset');
+  if (limH !== null && !Number.isNaN(+limH)) rate.limit = +limH;
+  else if (!rate.limit) rate.limit = tok ? 5000 : 60;
+  if (remH !== null && !Number.isNaN(+remH)) rate.rem = +remH;
+  if (rstH !== null && +rstH > 0) rate.reset = +rstH * 1000;
+  else if (remH !== null && (!rate.reset || rate.reset <= Date.now())) rate.reset = Date.now() + 3600000;
+  saveRate();
+  renderRate();
+}
+
 async function gh(path, o = {}) {
   const r = await fetch('https://api.github.com' + path, { ...o, headers: { Accept: 'application/vnd.github+json', ...(tok && { Authorization: 'Bearer ' + tok }), ...(o.body && { 'Content-Type': 'application/json' }) } });
+  readRateHeaders(r);
   const rem = r.headers.get('X-RateLimit-Remaining');
-  if (rem !== null) $('#gh-rate').textContent = t('gh.rate', { n: rem });
   if (!r.ok) {
     const e = new Error(r.status === 403 || r.status === 429 ? (rem === '0' ? 'ghrate' : 'ghdenied') : r.status === 404 ? 'ghnotfound' : r.status === 409 || r.status === 422 ? 'ghconflict' : 'err');
     if (e.message === 'ghrate' || e.message === 'ghnotfound') need();
@@ -45,6 +96,7 @@ async function ghFetch(f, as) {
   const r = tok
     ? await fetch(`https://api.github.com/repos/${g.user}/${g.repo}/contents/${p}?ref=${g.head}`, { headers: { Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + tok } })
     : await fetch(`https://raw.githubusercontent.com/${g.user}/${g.repo}/${g.head}/${p}`);
+  if (tok) readRateHeaders(r);
   if (!r.ok) { const e = new Error(r.status === 404 ? 'ghnotfound' : 'err'); if (r.status === 404) need(); throw e; }
   return as === 'blob' ? r.blob() : r.text();
 }
@@ -313,12 +365,27 @@ $('#gh-tokset').addEventListener('click', () => {
   tok = $('#gh-tokin').value.trim();
   $('#gh-tokin').value = '';
   try { if (tok) sessionStorage.setItem('mdstudio-ghtok', tok); else sessionStorage.removeItem('mdstudio-ghtok'); } catch {}
+  rate = { rem: null, limit: tok ? null : 60, reset: 0 };
+  saveRate();
+  renderRate();
   toast(t(tok ? 'gh.tokok' : 'gh.tokclear'));
+  if (tok && navigator.onLine) {
+    fetch('https://api.github.com/rate_limit', { headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tok } })
+      .then(async r => {
+        if (!r.ok) return;
+        const j = await r.json().catch(() => null);
+        const c = j && j.resources && j.resources.core;
+        if (c) { rate = { rem: c.remaining, limit: c.limit, reset: (c.reset || 0) * 1000 }; saveRate(); renderRate(); }
+        else readRateHeaders(r);
+      }).catch(() => {});
+  }
 });
 
+M.renderRate = renderRate;
 (async () => {
   try { const m = await DB.getMeta('gh'); if (m) Object.entries(m).forEach(([k, v]) => groups.set(k, v)); } catch {}
   await M.ready;
+  renderRate();
   renderRepos();
   const f = M.cur();
   if (f && f.src.type === 'github' && f.src.state === 'remote' && await M.beforeOpen(f.path) !== false) M.renderAll();
