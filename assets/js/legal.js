@@ -27,7 +27,14 @@ document.querySelectorAll('.legal-in > [data-l]').forEach(box => {
   if (!meta || hs.length < 3) return;
   const nav = document.createElement('nav');
   nav.className = 'l-toc';
-  hs.forEach((h, i) => { h.id = 'l-' + box.dataset.l + '-' + i; const a = document.createElement('a'); a.href = '#' + h.id; a.textContent = h.textContent; nav.append(a); });
+  hs.forEach((h, i) => {
+    const target = h.closest('section') || h;
+    target.id = 'l-' + box.dataset.l + '-' + i;
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.textContent = h.textContent;
+    nav.append(a);
+  });
   meta.after(nav);
 });
 bl.addEventListener('click', () => { lang = lang === 'en' ? 'id' : 'en'; LS.set('mdstudio-lang', lang); apply(); });
