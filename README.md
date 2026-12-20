@@ -33,7 +33,7 @@ Write, preview, organize and sync — no framework, no build step.
 | 🎨 | **Code highlighting** | Highlighted editing and rendered code blocks. |
 | 🧾 | **Front matter** | Metadata such as `layout`, `theme` and `toc`. |
 | 🌗 | **Themes & language** | Dark/light themes, English/Indonesian interface. |
-| <img src="assets/icons/google-drive.svg" width="18" alt=""> | **Google Drive** | Browse Drive files and save documents after signing in. |
+| <img src="assets/icons/google-drive.svg" width="18" alt=""> | **Google Drive** | Browse Drive as folders, save into any folder, rename, move and trash files and folders after signing in. |
 | <img src="assets/icons/github.svg" width="18" alt=""> | **GitHub** | Load a repo, tree or blob link lazily, edit, run `index.html` in a sandboxed preview, then commit and push. |
 
 ## 🧭 How it works

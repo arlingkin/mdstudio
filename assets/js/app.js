@@ -242,37 +242,13 @@ async function importDrive(m, path) {
   persist(f);
   return f;
 }
-async function renderDir(path, ul) {
-  ul.replaceChildren();
-  for (const x of await DriveSource.list(path)) {
-    const li = document.createElement('li');
-    if (x.folder) {
-      const d = document.createElement('details'), s = document.createElement('summary'), sub = document.createElement('ul');
-      s.textContent = x.name;
-      d.append(s, sub);
-      d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = '1'; renderDir(x.path, sub).catch(e => toast(errMsg(e))); } });
-      li.append(d);
-    } else {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'node';
-      b.textContent = x.name;
-      b.title = x.path;
-      b.disabled = x.mimeType.startsWith('application/vnd.google-apps');
-      b.addEventListener('click', () => importDrive(x, x.path).then(f => openTab(f.path)).catch(e => toast(errMsg(e))));
-      li.append(b);
-    }
-    ul.append(li);
-  }
-}
 async function openDrive() {
   try {
     await driveToken();
-    const ul = document.createElement('ul');
-    dtree.replaceChildren(ul);
     dwrap.hidden = false;
     app.classList.add('tree-open');
-    await renderDir('drive', ul);
+    if (!window.MD || !MD.driveUI) throw new Error('nobackend');
+    await MD.driveUI.open();
   } catch (e) { toast(errMsg(e)); }
 }
 async function saveDrive(f, copy) {
@@ -347,6 +323,7 @@ async function save(f = cur(), toDrive = false, device = false) {
   try {
     if (device && (f.src.type === 'drive' || f.src.type === 'github')) { download(f.path, f.content); toast(t('msg.downloaded', { n: base(f.path) })); return; }
     if (f.src.type === 'github' && !toDrive) { toast(t('msg.ghsave')); return; }
+    if (toDrive && f.src.type !== 'drive' && window.MD && MD.driveUI) { await driveToken(); await MD.driveUI.saveAs(f); return; }
     if (toDrive || f.src.type === 'drive') {
       saving.add(f.path);
       let g;
@@ -574,6 +551,16 @@ async function renameFile(p = S.active) {
       note = t('rn.local');
     }
   } catch (e) { toast(errMsg(e)); return; }
+  rekey(p, np);
+  saveUI();
+  renderAll();
+  if (f.src.type === 'drive' && window.MD && MD.driveUI) MD.driveUI.refresh();
+  toast(note || t('rn.done', { n }));
+}
+function rekey(p, np) {
+  const f = S.files.get(p);
+  if (!f || p === np) return p;
+  np = uniq(np);
   const had = timers.has(p);
   clearTimeout(timers.get(p));
   timers.delete(p);
@@ -586,10 +573,13 @@ async function renameFile(p = S.active) {
   if (S.active === p) S.active = np;
   DB.delMany([p]).catch(() => {});
   persist(f);
-  saveUI();
   if (had || f.dirty) sched(f);
+  return np;
+}
+function rekeyMany(pairs) {
+  for (const [p, np] of pairs) rekey(p, np);
+  saveUI();
   renderAll();
-  toast(note || t('rn.done', { n }));
 }
 
 let mmP = null;
@@ -862,7 +852,7 @@ async function deleteDrive(p = S.active) {
   } catch (e) { toast(errMsg(e)); return; }
   dlist.clear();
   removeFiles([p], true);
-  if (!dwrap.hidden) { const ul = document.createElement('ul'); dtree.replaceChildren(ul); renderDir('drive', ul).catch(() => {}); }
+  if (!dwrap.hidden && window.MD && MD.driveUI) MD.driveUI.refresh();
   toast(t('dd.done', { n: base(p) }));
 }
 function removeFiles(paths, yes) {
@@ -1022,6 +1012,7 @@ $('#btn-glogout').addEventListener('click', async () => {
   await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => {});
   tok = null;
   dwrap.hidden = true;
+  if (window.MD && MD.driveUI) MD.driveUI.reset();
 });
 $('#btn-theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
 $('#btn-accent').addEventListener('click', () => setAccent(ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length], true));
@@ -1040,24 +1031,348 @@ $('.welcome').addEventListener('click', e => {
   if (ex) { MD.showGh(ex.dataset.ghEx); return; }
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  if (b.dataset.act === 'sample') openTab((S.files.get('welcome.md') || addFile('welcome.md', SAMPLE, { type: 'draft' }, true)).path);
+  if (b.dataset.act === 'sample') openTab((S.files.get('welcome.md') || addFile('welcome.md', SAMPLE[lang] || SAMPLE.en, { type: 'draft' }, true)).path);
   else if (b.dataset.act === 'gh') MD.showGh(); else $('#btn-' + b.dataset.act).click();
 });
 $('#file-in').addEventListener('change', e => { const l = [...e.target.files]; e.target.value = ''; onPicked(l); });
 if (!window.showDirectoryPicker) $('#btn-folder').hidden = true;
 
-const SAMPLE = [
-  '---', 'layout: narrow', 'toc: true', '---', '',
-  '# mdstudio', '',
-  'Front matter keys per file: `layout` (narrow|wide), `theme` (dark|light), `toc` (true|false).', '',
-  '## Features', '',
-  '* [x] Live preview', '* [x] Sanitized HTML', '* [ ] Drive and GitHub sources', '',
-  '## Code', '',
-  '```js', 'const sum = (a, b) => a + b;', '```', '',
-  '| key | values |', '| --- | --- |', '| layout | narrow, wide |', '| toc | true, false |', ''
-].join('\n');
+const SAMPLE = {
+  en: [
+    '---',
+    'layout: narrow',
+    'toc: true',
+    '---',
+    '',
+    '# Welcome to mdstudio',
+    '',
+    'A Markdown workspace that runs in your browser. Write on one side, read the finished page on the other. No account, no install, and nothing is uploaded until you send it somewhere yourself.',
+    '',
+    '> [!TIP]',
+    '> This file is a live demo. Edit anything here and the preview changes as you type. Press `Ctrl/⌘ K` and type a word to find any action by name.',
+    '',
+    '## Your first 5 minutes',
+    '',
+    '1. **Change something.** Edit this heading or any word. The preview follows you.',
+    '2. **Switch the view.** `editor`, `split` and `preview` live in the top bar (bottom bar on a phone).',
+    '3. **Use the formatting strip.** One tap adds bold, links, lists, tables and code blocks.',
+    '4. **Start your own.** `new` makes a blank file, `open` picks files from your device, `folder` loads a whole folder (Chromium browsers only).',
+    '5. **Keep it.** Drafts autosave in this browser only. For a real copy use `save to device`, `to drive` or `commit & push`.',
+    '',
+    '## Which source should I use?',
+    '',
+    '| Source | Best for | Needs | Saved in |',
+    '| --- | --- | --- | --- |',
+    '| This device | Quick notes and private files | Nothing | Browser storage and files you save |',
+    '| Google Drive | The same files on phone and laptop | Google sign-in, internet | Your Drive, with autosave |',
+    '| GitHub | READMEs and docs in a repository | Internet, a token to push | The repository branch |',
+    '',
+    'Unsure? Start on your device. You can send any file to Drive later with `to drive`.',
+    '',
+    '## Where your files go',
+    '',
+    'Every toolbar group starts with a small icon, so you always know what a button touches.',
+    '',
+    '- **Browser & device:** `new`, `open`, `folder`, `save to device`. Nothing is uploaded.',
+    '- **File:** `rename` (`F2`), `copy`, `duplicate`, `view only`.',
+    '- **Google Drive:** `open Drive`, `to drive`, `trash in Drive`, `autosave`.',
+    '- **GitHub:** `run`, `commit & push`, `copy to drive`. Active only for repository files.',
+    '',
+    '`Ctrl/⌘ S` saves a file where it lives: Drive files to Drive, device files to the device. GitHub files use `commit & push`.',
+    '',
+    '## Work with the file list',
+    '',
+    '- **Select and remove:** the checklist button in the *files* header lets you tick files or whole folders, then remove them from the workspace. Nothing is deleted from your device, Drive or GitHub.',
+    '- **Markdown only:** the filter button hides code files so only `.md` files show.',
+    '- **Read-only:** `view only` locks the editor against accidental typing.',
+    '- **Images:** relative paths such as `./img/a.png` load from your workspace. Any `https://` image loads from its host. If one fails, a link replaces it.',
+    '',
+    '## Google Drive, folder by folder',
+    '',
+    '1. Press `drive` and sign in with Google.',
+    '2. The sidebar shows a folder browser: a path bar on top, folders first, then files.',
+    '3. Click a folder to enter it, click a path segment to go back, click a file to open it.',
+    '4. Use the `⋯` button on any row (or right-click) to **rename**, **move to…** or **move to trash**. Folders can also **save the open file here**.',
+    '5. The header buttons create a **new folder**, save the open file into the folder you are viewing, refresh the list and log out.',
+    '6. `to drive` on a device or GitHub file asks which folder to use, and lets you create one on the spot.',
+    '',
+    '> [!NOTE]',
+    '> Trash is restorable from Drive. If a name is already taken in a folder, the new copy gets a number, so nothing is overwritten.',
+    '',
+    'Autosave uploads Drive files as you type. Status in the bottom bar reads `synced`, `syncing`, `off` (offline), `conflict` or `login needed`. A conflict appears only when the content really changed on Drive since you opened it.',
+    '',
+    '## GitHub in 3 steps',
+    '',
+    '1. Paste `user/repo`, a `/tree/…` folder link or a `/blob/…` file link into the GitHub box and press `load`.',
+    '2. Edit in the workspace. `run` previews the nearest `index.html` in a sandbox.',
+    '3. Add a fine-grained token with contents write access, then `commit & push`. The token stays in this tab only, and a push never overwrites changes made on the remote.',
+    '',
+    '## Markdown you can use here',
+    '',
+    '### Text and lists',
+    '',
+    'Plain text becomes **bold**, *italic*, ~~strikethrough~~, `inline code`, ==highlight== and x^2^. Links such as https://github.com/arlingkin/mdstudio become clickable.',
+    '',
+    '- [x] Live preview',
+    '- [x] Sanitized HTML',
+    '- [x] Drive folders and GitHub repositories',
+    '- [ ] Your next document',
+    '',
+    '### Alerts',
+    '',
+    '> [!NOTE]',
+    '> Useful background information.',
+    '',
+    '> [!WARNING]',
+    '> Back up before you delete anything.',
+    '',
+    '`[!TIP]`, `[!IMPORTANT]` and `[!CAUTION]` work too.',
+    '',
+    '### Code',
+    '',
+    '```js',
+    'const sum = (a, b) => a + b;',
+    'console.log(sum(2, 3));',
+    '```',
+    '',
+    '### Math',
+    '',
+    'Inline: $E=mc^2$. Block:',
+    '',
+    '$$',
+    '\\int_0^1 x^2\\,dx = \\frac13',
+    '$$',
+    '',
+    'Currency like $5 and $10 stays plain text.',
+    '',
+    '### Diagrams',
+    '',
+    '```mermaid',
+    'graph TD',
+    '  A[Write] --> B{Preview}',
+    '  B -->|looks good| C[Save]',
+    '  B -->|needs work| A',
+    '```',
+    '',
+    '### Front matter',
+    '',
+    'Settings at the very top of a file, between two `---` lines:',
+    '',
+    '| Key | Values |',
+    '| --- | --- |',
+    '| `layout` | narrow, wide |',
+    '| `theme` | dark, light |',
+    '| `toc` | true, false |',
+    '',
+    '## Shortcuts',
+    '',
+    '| Keys | Action |',
+    '| --- | --- |',
+    '| `Ctrl/⌘ K` | Command palette |',
+    '| `Ctrl/⌘ S` | Save |',
+    '| `Ctrl/⌘ O` | Open files |',
+    '| `Ctrl/⌘ B` / `Ctrl/⌘ I` | Bold / italic |',
+    '| `Ctrl/⌘ \\` | Toggle sidebar |',
+    '| `Ctrl/⌘ Shift F` | Focus mode |',
+    '| `F2` | Rename the open file |',
+    '| `Esc` | Close palette, panel or focus mode |',
+    '',
+    '## On a phone',
+    '',
+    'The bottom bar holds *files*, *editor*, *split*, *preview* and *more*. *Files* slides in the file panel, *more* opens every action grouped by scope, and the formatting strip sits above the bar while you edit.',
+    '',
+    '## Install and offline',
+    '',
+    'Open mdstudio once while online, then add it to your home screen (Chrome: menu → *Install app*; Safari: *Share* → *Add to Home Screen*). The editor, your drafts and device files work offline. Drive, GitHub and online images need a connection.',
+    '',
+    '## Troubleshooting',
+    '',
+    '- **Files disappeared:** browser data was cleared, or you were in a private window. Keep important files on Drive or GitHub.',
+    '- **Drive says backend not reachable:** sign-in needs the Vercel deployment, not a plain static server.',
+    '- **Push says remote changed:** reload the repository, merge by hand, push again.',
+    '- **Folder button missing:** your browser cannot open folders. Use `open`.',
+    '- **Still the old version:** close the app fully and reopen it while online.',
+    '',
+    '## Plain-words glossary',
+    '',
+    '- **Draft:** your working copy, kept in this browser until you save or send it.',
+    '- **Workspace:** the files and folders in the side panel. Removing one only removes it from the list.',
+    '- **Front matter:** the small settings block at the top of a file.',
+    '- **Token:** a password-like key from GitHub so mdstudio can push for you. Keep it secret.',
+    '',
+    '## Learn more',
+    '',
+    'Read the full [guide](/guide), or check the [privacy policy](/privacy) and [terms](/terms). mdstudio is free software under GPL-3.0 and has no sponsors.'
+  ].join('\n'),
+  id: [
+    '---',
+    'layout: narrow',
+    'toc: true',
+    '---',
+    '',
+    '# Selamat datang di mdstudio',
+    '',
+    'Ruang kerja Markdown yang berjalan di browser. Tulis di satu sisi, lihat halaman jadinya di sisi lain. Tanpa akun, tanpa instalasi, dan tidak ada yang diunggah sampai Anda sendiri mengirimnya ke suatu tempat.',
+    '',
+    '> [!TIP]',
+    '> Berkas ini demo langsung. Ubah apa saja dan pratinjau berubah saat Anda mengetik. Tekan `Ctrl/⌘ K` lalu ketik kata untuk mencari aksi apa pun dari namanya.',
+    '',
+    '## 5 menit pertama',
+    '',
+    '1. **Ubah sesuatu.** Edit judul ini atau kata mana saja. Pratinjau mengikuti.',
+    '2. **Ganti tampilan.** `editor`, `split`, dan `pratinjau` ada di bilah atas (di bilah bawah pada ponsel).',
+    '3. **Pakai strip format.** Satu ketukan menambah tebal, tautan, daftar, tabel, dan blok kode.',
+    '4. **Mulai berkas sendiri.** `baru` membuat berkas kosong, `buka` memilih berkas dari perangkat, `folder` memuat satu folder penuh (hanya browser Chromium).',
+    '5. **Simpan.** Draf tersimpan otomatis hanya di browser ini. Untuk salinan permanen pakai `simpan ke perangkat`, `ke drive`, atau `commit & push`.',
+    '',
+    '## Sumber mana yang cocok?',
+    '',
+    '| Sumber | Cocok untuk | Butuh | Tersimpan di |',
+    '| --- | --- | --- | --- |',
+    '| Perangkat ini | Catatan cepat dan berkas pribadi | Tidak ada | Penyimpanan browser dan berkas yang Anda simpan |',
+    '| Google Drive | Berkas yang sama di ponsel dan laptop | Login Google, internet | Drive Anda, dengan autosave |',
+    '| GitHub | README dan dokumen di repositori | Internet, token untuk push | Branch repositori |',
+    '',
+    'Ragu? Mulai dari perangkat Anda. Berkas apa pun bisa dikirim ke Drive nanti dengan `ke drive`.',
+    '',
+    '## Ke mana berkas Anda pergi',
+    '',
+    'Setiap grup toolbar diawali ikon kecil, jadi lingkup tiap tombol selalu jelas.',
+    '',
+    '- **Browser & perangkat:** `baru`, `buka`, `folder`, `simpan ke perangkat`. Tidak ada yang diunggah.',
+    '- **Berkas:** `ubah nama` (`F2`), `salin`, `duplikat`, `lihat saja`.',
+    '- **Google Drive:** `buka Drive`, `ke drive`, `hapus di Drive`, `autosave`.',
+    '- **GitHub:** `pratinjau situs`, `commit & push`, `salin ke drive`. Aktif hanya untuk berkas repositori.',
+    '',
+    '`Ctrl/⌘ S` menyimpan berkas di tempat asalnya: berkas Drive ke Drive, berkas perangkat ke perangkat. Berkas GitHub memakai `commit & push`.',
+    '',
+    '## Mengelola daftar berkas',
+    '',
+    '- **Pilih dan hapus:** tombol daftar centang di header *berkas* memungkinkan Anda mencentang berkas atau seluruh folder, lalu mengeluarkannya dari workspace. Tidak ada yang dihapus dari perangkat, Drive, atau GitHub.',
+    '- **Hanya Markdown:** tombol filter menyembunyikan berkas kode sehingga hanya berkas `.md` yang tampil.',
+    '- **Kunci edit:** `lihat saja` mengunci editor agar tidak terketik tanpa sengaja.',
+    '- **Gambar:** path relatif seperti `./img/a.png` dimuat dari workspace. Gambar `https://` apa pun dimuat dari host-nya. Jika gagal, diganti tautan.',
+    '',
+    '## Google Drive, folder demi folder',
+    '',
+    '1. Tekan `drive` lalu masuk dengan Google.',
+    '2. Panel samping menampilkan penjelajah folder: bilah path di atas, folder dulu, lalu berkas.',
+    '3. Klik folder untuk masuk, klik segmen path untuk kembali, klik berkas untuk membukanya.',
+    '4. Pakai tombol `⋯` di baris mana pun (atau klik kanan) untuk **ubah nama**, **pindahkan ke…**, atau **pindahkan ke sampah**. Folder juga bisa **menyimpan berkas terbuka di sini**.',
+    '5. Tombol di header membuat **folder baru**, menyimpan berkas terbuka ke folder yang sedang dilihat, menyegarkan daftar, dan keluar.',
+    '6. `ke drive` pada berkas perangkat atau GitHub menanyakan folder tujuan, dan Anda bisa membuat folder baru saat itu juga.',
+    '',
+    '> [!NOTE]',
+    '> Sampah bisa dipulihkan dari Drive. Jika nama sudah dipakai di folder, salinan baru diberi nomor, jadi tidak ada yang tertimpa.',
+    '',
+    'Autosave mengunggah berkas Drive saat Anda mengetik. Status di bilah bawah berbunyi `tersinkron`, `menyinkron`, `off` (offline), `konflik`, atau `perlu login`. Konflik hanya muncul bila isi berkas benar-benar berubah di Drive sejak Anda membukanya.',
+    '',
+    '## GitHub dalam 3 langkah',
+    '',
+    '1. Tempel `user/repo`, link folder `/tree/…`, atau link berkas `/blob/…` ke kotak GitHub lalu tekan `muat`.',
+    '2. Edit di workspace. `pratinjau situs` menampilkan `index.html` terdekat dalam sandbox.',
+    '3. Isi token fine-grained dengan akses tulis contents, lalu `commit & push`. Token hanya hidup di tab ini, dan push tidak pernah menimpa perubahan di remote.',
+    '',
+    '## Markdown yang bisa dipakai',
+    '',
+    '### Teks dan daftar',
+    '',
+    'Teks biasa menjadi **tebal**, *miring*, ~~coret~~, `kode sebaris`, ==sorot==, dan x^2^. Tautan seperti https://github.com/arlingkin/mdstudio otomatis bisa diklik.',
+    '',
+    '- [x] Pratinjau langsung',
+    '- [x] HTML tersanitasi',
+    '- [x] Folder Drive dan repositori GitHub',
+    '- [ ] Dokumen Anda berikutnya',
+    '',
+    '### Alert',
+    '',
+    '> [!NOTE]',
+    '> Informasi latar yang berguna.',
+    '',
+    '> [!WARNING]',
+    '> Cadangkan sebelum menghapus apa pun.',
+    '',
+    '`[!TIP]`, `[!IMPORTANT]`, dan `[!CAUTION]` juga tersedia.',
+    '',
+    '### Kode',
+    '',
+    '```js',
+    'const sum = (a, b) => a + b;',
+    'console.log(sum(2, 3));',
+    '```',
+    '',
+    '### Matematika',
+    '',
+    'Sebaris: $E=mc^2$. Blok:',
+    '',
+    '$$',
+    '\\int_0^1 x^2\\,dx = \\frac13',
+    '$$',
+    '',
+    'Mata uang seperti $5 dan $10 tetap teks biasa.',
+    '',
+    '### Diagram',
+    '',
+    '```mermaid',
+    'graph TD',
+    '  A[Tulis] --> B{Pratinjau}',
+    '  B -->|sudah bagus| C[Simpan]',
+    '  B -->|perlu diperbaiki| A',
+    '```',
+    '',
+    '### Front matter',
+    '',
+    'Pengaturan di bagian paling atas berkas, di antara dua baris `---`:',
+    '',
+    '| Kunci | Nilai |',
+    '| --- | --- |',
+    '| `layout` | narrow, wide |',
+    '| `theme` | dark, light |',
+    '| `toc` | true, false |',
+    '',
+    '## Pintasan',
+    '',
+    '| Tombol | Aksi |',
+    '| --- | --- |',
+    '| `Ctrl/⌘ K` | Palet perintah |',
+    '| `Ctrl/⌘ S` | Simpan |',
+    '| `Ctrl/⌘ O` | Buka berkas |',
+    '| `Ctrl/⌘ B` / `Ctrl/⌘ I` | Tebal / miring |',
+    '| `Ctrl/⌘ \\` | Tampil/sembunyi panel samping |',
+    '| `Ctrl/⌘ Shift F` | Mode fokus |',
+    '| `F2` | Ubah nama berkas terbuka |',
+    '| `Esc` | Tutup palet, panel, atau mode fokus |',
+    '',
+    '## Di ponsel',
+    '',
+    'Bilah bawah berisi *berkas*, *editor*, *split*, *pratinjau*, dan *lainnya*. *Berkas* membuka panel berkas, *lainnya* membuka semua aksi yang dikelompokkan per lingkup, dan strip format berada di atas bilah saat Anda mengedit.',
+    '',
+    '## Pasang dan offline',
+    '',
+    'Buka mdstudio sekali saat online, lalu tambahkan ke layar utama (Chrome: menu → *Instal aplikasi*; Safari: *Bagikan* → *Tambah ke Layar Utama*). Editor, draf, dan berkas perangkat bisa dipakai offline. Drive, GitHub, dan gambar online butuh koneksi.',
+    '',
+    '## Pemecahan masalah',
+    '',
+    '- **Berkas hilang:** data browser terhapus, atau Anda memakai jendela privat. Simpan berkas penting di Drive atau GitHub.',
+    '- **Drive menyatakan backend tidak terjangkau:** login membutuhkan deployment Vercel, bukan server statis biasa.',
+    '- **Push menyatakan remote berubah:** muat ulang repositori, gabungkan manual, push lagi.',
+    '- **Tombol folder tidak ada:** browser Anda tidak bisa membuka folder. Pakai `buka`.',
+    '- **Masih versi lama:** tutup aplikasi sepenuhnya lalu buka lagi saat online.',
+    '',
+    '## Istilah sederhana',
+    '',
+    '- **Draf:** salinan kerja Anda, disimpan di browser ini sampai Anda menyimpan atau mengirimnya.',
+    '- **Workspace:** berkas dan folder di panel samping. Menghapusnya hanya mengeluarkannya dari daftar.',
+    '- **Front matter:** blok pengaturan kecil di bagian atas berkas.',
+    '- **Token:** kunci mirip kata sandi dari GitHub agar mdstudio bisa melakukan push. Rahasiakan.',
+    '',
+    '## Pelajari lebih lanjut',
+    '',
+    'Baca [panduan](/guide) lengkap, atau lihat [kebijakan privasi](/privacy) dan [ketentuan](/terms). mdstudio adalah perangkat lunak bebas GPL-3.0 dan tidak punya sponsor.'
+  ].join('\n')
+};
 
-window.MD = { $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, drive: { DriveSource, dapi, driveToken, G, FOLDER } };
+window.MD = { $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, base, lang: () => lang, drive: { DriveSource, dapi, driveToken, G, GF, FOLDER, dirIds, stamp, importDrive, rekeyMany, busy: p => saving.has(p), invalidate: () => dlist.clear() } };
 MD.ready = (async function init() {
   applyI18n();
   $('#btn-auto').setAttribute('aria-pressed', auto);

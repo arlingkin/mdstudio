@@ -1,0 +1,346 @@
+(() => {
+'use strict';
+const M = window.MD;
+if (!M) return;
+const { $, S, t, toast, base } = M, D = M.drive, NS = 'http://www.w3.org/2000/svg';
+const box = $('#dtree'), wrapEl = $('#dwrap');
+const GAPPS = 'application/vnd.google-apps';
+const ROOT = { id: 'root', name: 'drive' };
+let stack = [ROOT], items = [], seq = 0, menuEl = null;
+const par = new Map();
+
+const ic = n => {
+  const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  s.setAttribute('class', 'ic');
+  s.setAttribute('aria-hidden', 'true');
+  u.setAttribute('href', '/assets/icons/sprite.svg#' + n);
+  s.append(u);
+  return s;
+};
+const el = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt !== undefined) e.textContent = txt;
+  return e;
+};
+const btn = (cls, label) => {
+  const b = el('button', cls);
+  b.type = 'button';
+  if (label) b.setAttribute('aria-label', label);
+  return b;
+};
+const clean = n => n.replace(/\//g, '_');
+const pathOf = st => ['drive', ...st.slice(1).map(x => clean(x.name))].join('/');
+const enc = encodeURIComponent;
+const openable = x => !x.mimeType.startsWith(GAPPS) && !M.BIN.test(x.name);
+const fmtDate = s => { try { return new Date(s).toLocaleDateString(M.lang(), { day: 'numeric', month: 'short' }); } catch { return ''; } };
+const validName = n => n && n.length <= 200 && !/[\\/\0]/.test(n) && n !== '.' && n !== '..';
+const refreshIfOpen = () => { if (!wrapEl.hidden) load(stack); };
+const dropDirIds = p => { for (const k of [...D.dirIds.keys()]) if (k === p || k.startsWith(p + '/')) D.dirIds.delete(k); };
+const changed = () => { par.clear(); D.invalidate(); };
+
+async function listAt(st) {
+  const p = pathOf(st);
+  D.dirIds.set(p, st[st.length - 1].id);
+  return D.DriveSource.list(p);
+}
+async function parentsOf(id) {
+  if (par.has(id)) return par.get(id);
+  const j = await (await D.dapi(`${D.G}/files/${id}?fields=parents`)).json();
+  par.set(id, j.parents || []);
+  return par.get(id);
+}
+async function isUnder(id, root) {
+  let cur = [id];
+  for (let d = 0; d < 25 && cur.length; d++) {
+    const next = [];
+    for (const c of cur) for (const p of await parentsOf(c)) { if (p === root) return true; next.push(p); }
+    cur = next;
+  }
+  return false;
+}
+async function affected(x) {
+  const mine = [...S.files.values()].filter(f => f.src.type === 'drive' && f.src.id);
+  if (!x.folder) return mine.filter(f => f.src.id === x.id);
+  const out = [];
+  for (const f of mine) { try { if (await isUnder(f.src.id, x.id)) out.push(f); } catch {} }
+  return out;
+}
+const remap = (list, from, to) => list.filter(f => f.path.startsWith(from + '/')).map(f => [f.path, to + f.path.slice(from.length)]);
+
+function closeMenu() {
+  if (!menuEl) return;
+  menuEl.remove();
+  menuEl = null;
+}
+function showMenu(anchor, x, at) {
+  closeMenu();
+  const m = el('div', 'dx-menu'), cf = M.cur();
+  m.setAttribute('role', 'menu');
+  const add = (icon, key, fn, cls) => {
+    const b = btn(cls);
+    b.setAttribute('role', 'menuitem');
+    b.append(ic(icon), el('span', '', t(key)));
+    b.addEventListener('click', () => { closeMenu(); fn(); });
+    m.append(b);
+  };
+  if (x.folder) add('folder-open', 'dx.open', () => load(stack.concat({ id: x.id, name: x.name })));
+  else if (openable(x)) add('file-text', 'dx.openf', () => openFile(x));
+  add('pencil', 'dx.rename', () => rename(x));
+  add('arrow-right', 'dx.move', () => move(x));
+  if (x.folder && cf) add('save', 'dx.here.menu', () => saveCopy(cf, { id: x.id, path: x.path, name: x.name }));
+  m.append(el('hr'));
+  add('trash-2', 'dx.del', () => trash(x), 'danger');
+  document.body.append(m);
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  let left = at ? at.x : r.right - w, top = at ? at.y : r.bottom + 4;
+  left = Math.max(8, Math.min(left, innerWidth - w - 8));
+  if (top + h > innerHeight - 8) top = Math.max(8, (at ? at.y : r.top - 4) - h);
+  m.style.left = left + 'px';
+  m.style.top = top + 'px';
+  menuEl = m;
+  const first = m.querySelector('button');
+  if (first) first.focus();
+}
+document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+addEventListener('resize', closeMenu);
+box.addEventListener('scroll', closeMenu, true);
+
+function crumbs(st, go) {
+  const nav = el('nav', 'dx-crumbs');
+  nav.setAttribute('aria-label', t('act.drive'));
+  st.forEach((x, i) => {
+    if (i) nav.append(el('span', 'dx-sl', '/'));
+    const b = btn('dx-crumb');
+    b.textContent = x.name;
+    if (i === st.length - 1) b.setAttribute('aria-current', 'page');
+    else b.addEventListener('click', () => go(st.slice(0, i + 1)));
+    nav.append(b);
+  });
+  return nav;
+}
+
+function paint() {
+  const ul = el('ul', 'dx-list'), here = pathOf(stack), act = M.cur();
+  for (const x of items) {
+    const li = el('li', 'dx-row' + (x.folder ? ' dir' : '') + (act && act.src.id === x.id ? ' on' : ''));
+    const main = btn('dx-main'), more = btn('dx-more', t('dx.menu') + ': ' + x.name);
+    main.title = x.name + (x.modifiedTime ? ' · ' + new Date(x.modifiedTime).toLocaleString(M.lang()) : '');
+    main.append(ic(x.folder ? 'folder' : 'file-text'), el('span', 'dx-name', x.name), el('span', 'dx-date', x.modifiedTime ? fmtDate(x.modifiedTime) : ''));
+    if (x.folder) main.addEventListener('click', () => load(stack.concat({ id: x.id, name: x.name })));
+    else if (openable(x)) main.addEventListener('click', () => openFile(x));
+    else main.disabled = true;
+    more.append(ic('ellipsis'));
+    more.setAttribute('aria-haspopup', 'menu');
+    more.addEventListener('click', e => { e.stopPropagation(); showMenu(more, x); });
+    li.addEventListener('contextmenu', e => { e.preventDefault(); showMenu(more, x, { x: e.clientX, y: e.clientY }); });
+    li.append(main, more);
+    ul.append(li);
+  }
+  if (!items.length) ul.append(el('li', 'dx-empty', t('dx.empty')));
+  box.replaceChildren(crumbs(stack, st => load(st)), ul);
+  box.dataset.path = here;
+}
+let loadSeq = 0;
+async function load(st = stack) {
+  const n = ++loadSeq;
+  box.setAttribute('aria-busy', 'true');
+  let list;
+  try { list = await listAt(st); }
+  catch (e) { if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); toast(M.errMsg(e)); } return; }
+  if (n !== loadSeq) return;
+  box.setAttribute('aria-busy', 'false');
+  stack = st;
+  items = list;
+  paint();
+}
+const openFile = x => D.importDrive(x, x.path).then(f => M.openTab(f.path)).catch(e => toast(M.errMsg(e)));
+
+function pick(o) {
+  return new Promise(res => {
+    const dlg = el('dialog', 'dx-dlg'), h = el('h3', '', o.title), body = el('div', 'dx-body'), foot = el('div', 'dx-foot');
+    const nb = btn('btn grow'), cb = btn('btn'), ok = btn('btn primary');
+    let st = stack.slice(), list = [], n = 0, done = false;
+    h.id = 'dx-t';
+    dlg.setAttribute('aria-labelledby', 'dx-t');
+    nb.append(ic('folder-plus'), el('span', '', t('dx.newfolder')));
+    cb.textContent = t('dx.cancel');
+    ok.textContent = o.ok;
+    foot.append(nb, cb, ok);
+    dlg.append(h, body, foot);
+    const finish = v => { if (done) return; done = true; res(v); if (dlg.open) dlg.close(); };
+    const draw = () => {
+      const ul = el('ul', 'dx-list'), dirs = list.filter(x => x.folder && x.id !== o.exclude);
+      for (const x of dirs) {
+        const li = el('li', 'dx-row dir'), b = btn('dx-main');
+        b.append(ic('folder'), el('span', 'dx-name', x.name));
+        b.addEventListener('click', () => go(st.concat({ id: x.id, name: x.name })));
+        li.append(b);
+        ul.append(li);
+      }
+      if (!dirs.length) ul.append(el('li', 'dx-empty', t('dx.nofolders')));
+      body.replaceChildren(crumbs(st, go), ul);
+    };
+    async function go(next) {
+      const k = ++n;
+      body.setAttribute('aria-busy', 'true');
+      try {
+        const l = await listAt(next);
+        if (k !== n || done) return;
+        list = l;
+        st = next;
+        draw();
+      } catch (e) { if (k === n) toast(M.errMsg(e)); }
+      body.setAttribute('aria-busy', 'false');
+    }
+    nb.addEventListener('click', async () => {
+      const v = prompt(t('dx.folder.p'), ''), name = v === null ? '' : v.trim();
+      if (!name) return;
+      if (!validName(name)) { toast(t('rn.invalid')); return; }
+      if (list.some(x => x.name === name)) { toast(t('dx.exists')); return; }
+      try {
+        await mkdir(st[st.length - 1].id, name);
+        changed();
+        await go(st);
+      } catch (e) { toast(M.errMsg(e)); }
+    });
+    cb.addEventListener('click', () => finish(null));
+    ok.addEventListener('click', () => finish({ id: st[st.length - 1].id, path: pathOf(st), name: st[st.length - 1].name, names: new Set(list.map(x => x.name)) }));
+    dlg.addEventListener('click', e => { if (e.target === dlg) finish(null); });
+    dlg.addEventListener('close', () => { finish(null); dlg.remove(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    go(st);
+  });
+}
+async function mkdir(parent, name) {
+  const r = await D.dapi(`${D.G}/files?fields=id,name`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: D.FOLDER, parents: [parent] }) });
+  return r.json();
+}
+const patch = (id, body, q = '') => D.dapi(`${D.G}/files/${id}?fields=${D.GF}${q}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+const here = () => stack[stack.length - 1];
+const busy = list => list.some(f => D.busy(f.path));
+
+async function newFolder() {
+  const v = prompt(t('dx.folder.p'), ''), name = v === null ? '' : v.trim();
+  if (!name) return;
+  if (!validName(name)) { toast(t('rn.invalid')); return; }
+  if (items.some(x => x.name === name)) { toast(t('dx.exists')); return; }
+  try {
+    await D.driveToken();
+    await mkdir(here().id, name);
+    changed();
+    await load(stack);
+    toast(t('dx.created', { n: name }));
+  } catch (e) { toast(M.errMsg(e)); }
+}
+async function rename(x) {
+  const v = prompt(t('dx.rename.p'), x.name), n = v === null ? '' : v.trim();
+  if (!n || n === x.name) return;
+  if (!validName(n)) { toast(t('rn.invalid')); return; }
+  if (items.some(y => y.name === n)) { toast(t('dx.exists')); return; }
+  try {
+    const a = await affected(x);
+    if (busy(a)) { toast(t('rn.busy')); return; }
+    const m = await patch(x.id, { name: n });
+    const dir = pathOf(stack);
+    let pairs;
+    if (x.folder) {
+      const from = dir + '/' + clean(x.name), to = dir + '/' + clean(n);
+      dropDirIds(from);
+      pairs = remap(a, from, to);
+    } else {
+      a.forEach(f => { f.src = { ...f.src, ...D.stamp(m) }; });
+      pairs = a.map(f => [f.path, M.dirOf(f.path) + '/' + clean(n)]);
+    }
+    changed();
+    if (pairs.length) D.rekeyMany(pairs);
+    await load(stack);
+    toast(t('dx.renamed', { n }));
+  } catch (e) { toast(M.errMsg(e)); }
+}
+async function move(x) {
+  const dest = await pick({ title: t('dx.pick.move', { n: x.name }), ok: t('dx.here.move'), exclude: x.folder ? x.id : null });
+  if (!dest) return;
+  if (dest.id === here().id) { toast(t('dx.same')); return; }
+  if (dest.names.has(x.name)) { toast(t('dx.exists')); return; }
+  try {
+    const a = await affected(x);
+    if (busy(a)) { toast(t('rn.busy')); return; }
+    par.delete(x.id);
+    const cur = await parentsOf(x.id);
+    const m = await patch(x.id, {}, `&addParents=${enc(dest.id)}&removeParents=${enc(cur.join(','))}`);
+    const src = pathOf(stack);
+    let pairs;
+    if (x.folder) {
+      const from = src + '/' + clean(x.name), to = dest.path + '/' + clean(x.name);
+      dropDirIds(from);
+      pairs = remap(a, from, to);
+    } else {
+      a.forEach(f => { f.src = { ...f.src, ...D.stamp(m) }; });
+      pairs = a.map(f => [f.path, dest.path + '/' + clean(x.name)]);
+    }
+    changed();
+    if (pairs.length) D.rekeyMany(pairs);
+    await load(stack);
+    toast(t('dx.moved', { n: x.name, d: dest.name }));
+  } catch (e) { toast(M.errMsg(e)); }
+}
+async function trash(x) {
+  try {
+    const a = await affected(x);
+    if (busy(a)) { toast(t('rn.busy')); return; }
+    const dirty = a.filter(f => f.dirty).length;
+    if (!confirm(t(x.folder ? 'dx.del.folder' : 'dx.del.file', { n: x.name }) + (dirty ? '\n' + t('rm.dirty', { n: dirty }) : ''))) return;
+    await patch(x.id, { trashed: true });
+    if (x.folder) dropDirIds(pathOf(stack) + '/' + clean(x.name));
+    changed();
+    if (a.length) M.remove(a.map(f => f.path), true);
+    await load(stack);
+    toast(t('dd.done', { n: x.name }));
+  } catch (e) { toast(M.errMsg(e)); }
+}
+async function saveCopy(f, dest) {
+  if (!f) { toast(t('dx.nofile')); return; }
+  if (f.src.type === 'github' && f.src.state !== 'loaded') { toast(t('msg.unsupported')); return; }
+  try {
+    await D.driveToken();
+    D.dirIds.set(dest.path, dest.id);
+    const names = new Set((await D.DriveSource.list(dest.path)).map(x => x.name));
+    let name = base(f.path);
+    if (names.has(name) || S.files.has(dest.path + '/' + name)) {
+      const i = name.lastIndexOf('.'), a = i > 0 ? name.slice(0, i) : name, b = i > 0 ? name.slice(i) : '';
+      let k = 2;
+      while (names.has(`${a}-${k}${b}`) || S.files.has(`${dest.path}/${a}-${k}${b}`)) k++;
+      name = `${a}-${k}${b}`;
+    }
+    const g = { path: dest.path + '/' + name, content: f.content, src: { type: 'drive' }, dirty: true, updated: Date.now() };
+    S.files.set(g.path, g);
+    try { await D.DriveSource.write(g.path, g.content, true, dest.id); }
+    catch (e) { S.files.delete(g.path); throw e; }
+    g.dirty = false;
+    M.persist(g);
+    changed();
+    toast(t('msg.saved', { n: name }));
+    M.openTab(g.path);
+    refreshIfOpen();
+  } catch (e) { toast(M.errMsg(e)); }
+}
+async function saveAs(f) {
+  if (!f) return;
+  const dest = await pick({ title: t('dx.pick.save', { n: base(f.path) }), ok: t('dx.here.save') });
+  if (dest) await saveCopy(f, dest);
+}
+
+$('#dx-new').addEventListener('click', newFolder);
+$('#dx-refresh').addEventListener('click', () => { changed(); load(stack); });
+$('#dx-save').addEventListener('click', () => { const f = M.cur(); if (f) saveCopy(f, { id: here().id, path: pathOf(stack) }); else toast(t('dx.nofile')); });
+
+M.driveUI = {
+  open: () => load(stack),
+  refresh: () => { changed(); if (!wrapEl.hidden) load(stack); },
+  reset: () => { stack = [ROOT]; items = []; par.clear(); closeMenu(); box.replaceChildren(); },
+  saveAs
+};
+})();

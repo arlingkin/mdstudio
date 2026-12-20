@@ -1,8 +1,8 @@
 'use strict';
 // Offline shell: precache core files, then stale-while-revalidate for same-origin GETs.
-const V = 'mdstudio-v10';
+const V = 'mdstudio-v11';
 const CORE = ['/', '/guide', '/privacy', '/terms', '/site.webmanifest', '/favicon.ico', '/assets/css/tailwind.css', '/assets/css/style.css', '/assets/css/hljs.css', '/assets/css/legal.css', '/assets/css/guide.css',
-  '/assets/js/i18n.js', '/assets/js/app.js', '/assets/js/github.js', '/assets/js/ui.js', '/assets/js/visits.js', '/assets/js/legal.js',
+  '/assets/js/i18n.js', '/assets/js/app.js', '/assets/js/github.js', '/assets/js/ui.js', '/assets/js/driveutil.js', '/assets/js/visits.js', '/assets/js/legal.js',
   '/assets/vendor/marked.umd.js', '/assets/vendor/purify.min.js', '/assets/vendor/highlight.min.js',
   '/assets/icons/sprite.svg', '/assets/icons/favicon.svg', '/assets/icons/logo.svg',
   '/assets/icons/icon-192.png', '/assets/icons/icon-512.png', '/assets/icons/apple-touch-icon.png'];
