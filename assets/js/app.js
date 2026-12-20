@@ -263,6 +263,7 @@ async function saveDrive(f, copy) {
   } catch (e) { if (g !== f) S.files.delete(g.path); throw e; }
   g.dirty = false;
   persist(g);
+  if (window.MD && MD.driveUI) MD.driveUI.soon();
   return g;
 }
 const saving = new Set(), timers = new Map(), paused = new Map();
@@ -750,6 +751,7 @@ function setMdOnly(on, say) {
   if (btn) btn.setAttribute('aria-pressed', mdOnly);
   if (mdOnly) for (const p of [...sel]) if (!isMd(p)) sel.delete(p);
   renderTree();
+  if (window.MD && MD.driveUI) MD.driveUI.repaint();
   if (say) toast(t(mdOnly ? 'tree.mdonly.on' : 'tree.mdonly.off'));
 }
 function renderTree() {

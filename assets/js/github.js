@@ -335,6 +335,7 @@ async function toDrive() {
       } catch (e) { if (e.message === 'ghrate') throw e; skipped++; } finally { S.files.delete(tmp); }
     }
     toast(t('gh.copied', { n, s: skipped ? t('msg.skipped', { n: skipped }) : '' }));
+    if (M.driveUI) M.driveUI.refresh();
   } catch (e) { toast(gm(e)); }
 }
 

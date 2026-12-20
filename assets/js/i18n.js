@@ -268,4 +268,5 @@ const T = {
   'dx.cancel': { en: 'Cancel', id: 'Batal' },
   'dx.del.file': { en: 'Move "{n}" to the Google Drive trash?\nYou can restore it from Drive.', id: 'Pindahkan "{n}" ke sampah Google Drive?\nKamu bisa memulihkannya dari Drive.' },
   'dx.del.folder': { en: 'Move folder "{n}" and everything in it to the Google Drive trash?\nYou can restore it from Drive.', id: 'Pindahkan folder "{n}" beserta seluruh isinya ke sampah Google Drive?\nKamu bisa memulihkannya dari Drive.' },
+  'dx.fold': { en: 'Show / hide Drive list', id: 'Tampilkan / sembunyikan daftar Drive' },
 };

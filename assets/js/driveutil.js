@@ -3,7 +3,7 @@
 const M = window.MD;
 if (!M) return;
 const { $, S, t, toast, base } = M, D = M.drive, NS = 'http://www.w3.org/2000/svg';
-const box = $('#dtree'), wrapEl = $('#dwrap');
+const box = $('#dtree'), wrapEl = $('#dwrap'), foldBtn = $('#dx-fold');
 const GAPPS = 'application/vnd.google-apps';
 const ROOT = { id: 'root', name: 'drive' };
 let stack = [ROOT], items = [], seq = 0, menuEl = null;
@@ -35,7 +35,7 @@ const enc = encodeURIComponent;
 const openable = x => !x.mimeType.startsWith(GAPPS) && !M.BIN.test(x.name);
 const fmtDate = s => { try { return new Date(s).toLocaleDateString(M.lang(), { day: 'numeric', month: 'short' }); } catch { return ''; } };
 const validName = n => n && n.length <= 200 && !/[\\/\0]/.test(n) && n !== '.' && n !== '..';
-const refreshIfOpen = () => { if (!wrapEl.hidden) load(stack); };
+const refreshIfOpen = () => { if (!wrapEl.hidden && !folded) load(stack); };
 const dropDirIds = p => { for (const k of [...D.dirIds.keys()]) if (k === p || k.startsWith(p + '/')) D.dirIds.delete(k); };
 const changed = () => { par.clear(); D.invalidate(); };
 
@@ -72,6 +72,7 @@ function closeMenu() {
   if (!menuEl) return;
   menuEl.remove();
   menuEl = null;
+  if (stale && !folded) setTimeout(() => load(stack, true), 0);
 }
 function showMenu(anchor, x, at) {
   closeMenu();
@@ -121,11 +122,20 @@ function crumbs(st, go) {
   return nav;
 }
 
+const rowItem = new WeakMap();
+let pendingFocus = null, stale = false, folded = false, lastAt = 0, timer = 0;
+
 function paint() {
-  const ul = el('ul', 'dx-list'), here = pathOf(stack), act = M.cur();
-  for (const x of items) {
+  const had = box.contains(document.activeElement);
+  const keep = had ? (pendingFocus || (document.activeElement.closest('.dx-row') || {}).dataset?.id) : null;
+  pendingFocus = null;
+  const ul = el('ul', 'dx-list'), act = M.cur(), only = M.isMdOnly();
+  const shown = items.filter(x => x.folder || !only || M.isMd(x.name));
+  for (const x of shown) {
     const li = el('li', 'dx-row' + (x.folder ? ' dir' : '') + (act && act.src.id === x.id ? ' on' : ''));
     const main = btn('dx-main'), more = btn('dx-more', t('dx.menu') + ': ' + x.name);
+    li.dataset.id = x.id;
+    rowItem.set(li, x);
     main.title = x.name + (x.modifiedTime ? ' · ' + new Date(x.modifiedTime).toLocaleString(M.lang()) : '');
     main.append(ic(x.folder ? 'folder' : 'file-text'), el('span', 'dx-name', x.name), el('span', 'dx-date', x.modifiedTime ? fmtDate(x.modifiedTime) : ''));
     if (x.folder) main.addEventListener('click', () => load(stack.concat({ id: x.id, name: x.name })));
@@ -134,26 +144,64 @@ function paint() {
     more.append(ic('ellipsis'));
     more.setAttribute('aria-haspopup', 'menu');
     more.addEventListener('click', e => { e.stopPropagation(); showMenu(more, x); });
-    li.addEventListener('contextmenu', e => { e.preventDefault(); showMenu(more, x, { x: e.clientX, y: e.clientY }); });
+    li.addEventListener('contextmenu', e => { e.preventDefault(); showMenu(more, x, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined); });
     li.append(main, more);
     ul.append(li);
   }
-  if (!items.length) ul.append(el('li', 'dx-empty', t('dx.empty')));
+  if (!shown.length) {
+    const li = el('li', 'dx-empty', t(items.length ? 'tree.nomd' : 'dx.empty'));
+    if (items.length) {
+      const rb = btn('btn tree-reset');
+      rb.textContent = t('tree.showall');
+      rb.addEventListener('click', () => M.setMdOnly(false, true));
+      li.append(' ', rb);
+    }
+    ul.append(li);
+  }
   box.replaceChildren(crumbs(stack, st => load(st)), ul);
-  box.dataset.path = here;
+  box.dataset.path = pathOf(stack);
+  if (had) {
+    const tgt = (keep && box.querySelector(`.dx-row[data-id="${keep}"] .dx-main`)) || box.querySelector('.dx-row .dx-main') || box.querySelector('.dx-crumb[aria-current]');
+    if (tgt) tgt.focus();
+  }
 }
 let loadSeq = 0;
-async function load(st = stack) {
+async function load(st = stack, silent) {
+  if (silent && (menuEl || document.querySelector('.dx-dlg'))) { stale = true; return; }
   const n = ++loadSeq;
-  box.setAttribute('aria-busy', 'true');
+  if (!silent) box.setAttribute('aria-busy', 'true');
   let list;
-  try { list = await listAt(st); }
-  catch (e) { if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); toast(M.errMsg(e)); } return; }
+  try {
+    if (silent) await D.driveToken(true);
+    list = await listAt(st);
+  } catch (e) {
+    if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); if (silent) stale = true; else toast(M.errMsg(e)); }
+    return;
+  }
   if (n !== loadSeq) return;
   box.setAttribute('aria-busy', 'false');
+  stale = false;
+  lastAt = Date.now();
   stack = st;
   items = list;
   paint();
+}
+function fold(on) {
+  folded = on;
+  wrapEl.classList.toggle('fold', on);
+  foldBtn.setAttribute('aria-expanded', String(!on));
+  if (!on && stale && !wrapEl.hidden) load(stack, true);
+}
+const refresh = () => {
+  changed();
+  if (wrapEl.hidden) return;
+  if (folded) { stale = true; return; }
+  load(stack, true);
+};
+const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 1500); };
+function markActive() {
+  const a = M.cur();
+  for (const li of box.querySelectorAll('.dx-row')) li.classList.toggle('on', !!(a && a.src.id && li.dataset.id === a.src.id));
 }
 const openFile = x => D.importDrive(x, x.path).then(f => M.openTab(f.path)).catch(e => toast(M.errMsg(e)));
 
@@ -161,7 +209,7 @@ function pick(o) {
   return new Promise(res => {
     const dlg = el('dialog', 'dx-dlg'), h = el('h3', '', o.title), body = el('div', 'dx-body'), foot = el('div', 'dx-foot');
     const nb = btn('btn grow'), cb = btn('btn'), ok = btn('btn primary');
-    let st = stack.slice(), list = [], n = 0, done = false;
+    let st = stack.slice(), list = [], n = 0, done = false, made = false;
     h.id = 'dx-t';
     dlg.setAttribute('aria-labelledby', 'dx-t');
     nb.append(ic('folder-plus'), el('span', '', t('dx.newfolder')));
@@ -201,6 +249,7 @@ function pick(o) {
       if (list.some(x => x.name === name)) { toast(t('dx.exists')); return; }
       try {
         await mkdir(st[st.length - 1].id, name);
+        made = true;
         changed();
         await go(st);
       } catch (e) { toast(M.errMsg(e)); }
@@ -208,7 +257,7 @@ function pick(o) {
     cb.addEventListener('click', () => finish(null));
     ok.addEventListener('click', () => finish({ id: st[st.length - 1].id, path: pathOf(st), name: st[st.length - 1].name, names: new Set(list.map(x => x.name)) }));
     dlg.addEventListener('click', e => { if (e.target === dlg) finish(null); });
-    dlg.addEventListener('close', () => { finish(null); dlg.remove(); });
+    dlg.addEventListener('close', () => { finish(null); dlg.remove(); if (made || stale) refresh(); });
     document.body.append(dlg);
     dlg.showModal();
     go(st);
@@ -336,11 +385,33 @@ async function saveAs(f) {
 $('#dx-new').addEventListener('click', newFolder);
 $('#dx-refresh').addEventListener('click', () => { changed(); load(stack); });
 $('#dx-save').addEventListener('click', () => { const f = M.cur(); if (f) saveCopy(f, { id: here().id, path: pathOf(stack) }); else toast(t('dx.nofile')); });
+foldBtn.addEventListener('click', () => fold(!folded));
+
+box.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || !(e.target.classList.contains('dx-main') || e.target.classList.contains('dx-more'))) return;
+  const row = e.target.closest('.dx-row'), rows = [...box.querySelectorAll('.dx-row')], i = rows.indexOf(row), x = rowItem.get(row);
+  const go = r => { if (r) { e.preventDefault(); r.querySelector('.dx-main').focus(); } };
+  if (e.key === 'ArrowDown') go(rows[i + 1]);
+  else if (e.key === 'ArrowUp') go(rows[i - 1]);
+  else if (e.key === 'Home') go(rows[0]);
+  else if (e.key === 'End') go(rows[rows.length - 1]);
+  else if ((e.key === 'ArrowLeft' || e.key === 'Backspace') && stack.length > 1) { e.preventDefault(); pendingFocus = stack[stack.length - 1].id; load(stack.slice(0, -1)); }
+  else if (e.key === 'ArrowRight' && x && x.folder) { e.preventDefault(); load(stack.concat({ id: x.id, name: x.name })); }
+  else if (e.key === 'F2' && x) { e.preventDefault(); rename(x); }
+  else if (e.key === 'Delete' && x) { e.preventDefault(); trash(x); }
+});
+const wake = () => { if (document.visibilityState === 'visible' && !wrapEl.hidden && Date.now() - lastAt > 5000) refresh(); };
+document.addEventListener('visibilitychange', wake);
+addEventListener('online', () => { if (!wrapEl.hidden) refresh(); });
+const prevRender = M.afterRender;
+M.afterRender = () => { if (prevRender) prevRender(); markActive(); };
 
 M.driveUI = {
-  open: () => load(stack),
-  refresh: () => { changed(); if (!wrapEl.hidden) load(stack); },
-  reset: () => { stack = [ROOT]; items = []; par.clear(); closeMenu(); box.replaceChildren(); },
+  open: () => { fold(false); return load(stack); },
+  refresh,
+  soon,
+  repaint: () => { if (!wrapEl.hidden && items.length) paint(); },
+  reset: () => { stack = [ROOT]; items = []; stale = false; par.clear(); closeMenu(); box.replaceChildren(); fold(false); },
   saveAs
 };
 })();
