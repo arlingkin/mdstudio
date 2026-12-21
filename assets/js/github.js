@@ -132,7 +132,7 @@ function renderRepos() {
 }
 $('#gh-repos').addEventListener('click', e => {
   const r = e.target.closest('.rm');
-  if (r) M.remove([...S.files.keys()].filter(p => p.startsWith(r.dataset.key + '/')));
+  if (r) M.removeArmed(r, [...S.files.keys()].filter(p => p.startsWith(r.dataset.key + '/')));
 });
 M.afterRender = renderRepos;
 M.afterRemove = () => {

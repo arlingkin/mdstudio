@@ -93,7 +93,14 @@ function showMenu(anchor, x, at) {
   add('arrow-right', 'dx.move', () => move(x));
   if (x.folder && cf) add('save', 'dx.here.menu', () => saveCopy(cf, { id: x.id, path: x.path, name: x.name }));
   m.append(el('hr'));
-  add('trash-2', 'dx.del', () => trash(x), 'danger');
+  const del = btn('danger'), lbl = el('span', '', t('dx.del'));
+  del.setAttribute('role', 'menuitem');
+  del.append(ic('trash-2'), lbl);
+  del.addEventListener('click', () => {
+    if (M.armDelete(del, x.id, x.name, () => { lbl.textContent = t('dx.del'); })) { closeMenu(); trash(x, true); }
+    else lbl.textContent = t('del.tap');
+  });
+  m.append(del);
   document.body.append(m);
   const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
   let left = at ? at.x : r.right - w, top = at ? at.y : r.bottom + 4;
@@ -338,12 +345,12 @@ async function move(x) {
     toast(t('dx.moved', { n: x.name, d: dest.name }));
   } catch (e) { toast(M.errMsg(e)); }
 }
-async function trash(x) {
+async function trash(x, yes) {
   try {
     const a = await affected(x);
     if (busy(a)) { toast(t('rn.busy')); return; }
     const dirty = a.filter(f => f.dirty).length;
-    if (!confirm(t(x.folder ? 'dx.del.folder' : 'dx.del.file', { n: x.name }) + (dirty ? '\n' + t('rm.dirty', { n: dirty }) : ''))) return;
+    if ((!yes || dirty) && !confirm(t(x.folder ? 'dx.del.folder' : 'dx.del.file', { n: x.name }) + (dirty ? '\n' + t('rm.dirty', { n: dirty }) : ''))) return;
     await patch(x.id, { trashed: true });
     if (x.folder) dropDirIds(pathOf(stack) + '/' + clean(x.name));
     changed();

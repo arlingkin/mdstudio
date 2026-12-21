@@ -271,5 +271,7 @@ const T = {
   'dx.out.t': { en: 'You\'re not signed in', id: 'Kamu belum login' },
   'dx.out.d': { en: 'Tap to sign in to Google Drive', id: 'Ketuk untuk login ke Google Drive' },
   'gh.fold': { en: 'Show / hide GitHub section', id: 'Tampilkan / sembunyikan bagian GitHub' },
+  'del.again': { en: 'Click again to delete: {n}', id: 'Klik sekali lagi untuk menghapus: {n}' },
+  'del.tap': { en: 'Click again', id: 'Klik lagi' },
   'dx.fold': { en: 'Show / hide Drive list', id: 'Tampilkan / sembunyikan daftar Drive' },
 };

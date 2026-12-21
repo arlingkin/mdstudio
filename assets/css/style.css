@@ -549,3 +549,5 @@ a.img-miss { color: var(--link); text-decoration: none; }
   .dx-row.on { box-shadow: inset 2px 0 0 var(--link); }
   .dx-row:hover .dx-date, .dx-row:focus-within .dx-date { color: var(--muted); }
 }
+/* ---- two-click delete ---- */
+.armed, .armed:hover { color: var(--orange) !important; border-color: var(--orange) !important; background: color-mix(in srgb, var(--orange) 18%, transparent) !important; opacity: 1 !important; }

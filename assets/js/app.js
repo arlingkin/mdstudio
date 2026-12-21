@@ -851,11 +851,11 @@ async function openTab(p) {
   saveUI();
   renderAll();
 }
-async function deleteDrive(p = S.active) {
+async function deleteDrive(p = S.active, yes = false) {
   const f = S.files.get(p);
   if (!f || f.src.type !== 'drive' || !f.src.id) return;
   if (saving.has(p)) { toast(t('rn.busy')); return; }
-  if (!confirm(t('dd.confirm', { n: base(p) }))) return;
+  if (!yes && !confirm(t('dd.confirm', { n: base(p) }))) return;
   try {
     await driveToken(true);
     await dapi(`${G}/files/${f.src.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
@@ -864,6 +864,33 @@ async function deleteDrive(p = S.active) {
   removeFiles([p], true);
   if (!dwrap.classList.contains('out') && window.MD && MD.driveUI) MD.driveUI.refresh();
   toast(t('dd.done', { n: base(p) }));
+}
+let armed = null;
+function disarm() {
+  if (!armed) return;
+  clearTimeout(armed.timer);
+  armed.el.classList.remove('armed');
+  if (armed.reset) armed.reset();
+  armed = null;
+}
+// Two-click guard: true only on a second, deliberate click (not a bounce) on the same control.
+function armDelete(el, key, name, reset) {
+  if (armed && armed.el === el && armed.key === key) {
+    if (Date.now() - armed.at < 350) return false;
+    disarm();
+    return true;
+  }
+  disarm();
+  el.classList.add('armed');
+  armed = { el, key, reset, at: Date.now(), timer: setTimeout(disarm, 4000) };
+  toast(t('del.again', { n: name }));
+  return false;
+}
+// Unsaved changes still get the explicit dialog.
+const hasDirty = paths => paths.some(p => S.files.get(p)?.dirty);
+function removeArmed(el, paths) {
+  if (!paths.length || !armDelete(el, paths.join('\n'), paths.length === 1 ? base(paths[0]) : paths.length)) return false;
+  return removeFiles(paths, !hasDirty(paths));
 }
 function removeFiles(paths, yes) {
   const list = paths.filter(p => S.files.has(p));
@@ -957,7 +984,7 @@ document.addEventListener('keydown', e => {
 });
 tree.addEventListener('click', e => {
   const r = e.target.closest('.rm');
-  if (r) { e.preventDefault(); e.stopPropagation(); removeFiles(r.dataset.path ? [r.dataset.path] : under(r.dataset.prefix)); return; }
+  if (r) { e.preventDefault(); e.stopPropagation(); removeArmed(r, r.dataset.path ? [r.dataset.path] : under(r.dataset.prefix)); return; }
   const pk = e.target.closest('.pk');
   if (pk) {
     for (const p of pk.dataset.prefix ? under(pk.dataset.prefix) : [pk.dataset.path]) pk.checked ? sel.add(p) : sel.delete(p);
@@ -972,7 +999,7 @@ tree.addEventListener('click', e => {
 });
 $('#btn-mdonly').addEventListener('click', () => setMdOnly(!mdOnly, true));
 $('#btn-sel').addEventListener('click', () => setSel(!selMode));
-$('#btn-seldel').addEventListener('click', () => { if (removeFiles([...sel])) setSel(false); });
+$('#btn-seldel').addEventListener('click', e => { if (removeArmed(e.currentTarget, [...sel])) setSel(false); });
 $('#btn-selall').addEventListener('click', () => {
   const vis = visiblePaths(), all = vis.length > 0 && sel.size === vis.length;
   sel.clear();
@@ -989,7 +1016,12 @@ $('#btn-new').addEventListener('click', newFile);
 $('#btn-rename').addEventListener('click', () => renameFile());
 $('#btn-copy').addEventListener('click', copyFile);
 $('#btn-dup').addEventListener('click', dupFile);
-$('#btn-ddel').addEventListener('click', () => deleteDrive());
+$('#btn-ddel').addEventListener('click', e => {
+  const f = cur();
+  if (!f) return;
+  if (!e.isTrusted) deleteDrive();
+  else if (armDelete(e.currentTarget, f.path, base(f.path))) deleteDrive(f.path, !f.dirty);
+});
 doc.addEventListener('click', async e => {
   const b = e.target.closest('.cp');
   if (!b) return;
@@ -1386,7 +1418,7 @@ const SAMPLE = {
   ].join('\n')
 };
 
-window.MD = { $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, base, lang: () => lang, drive: { DriveSource, dapi, driveToken, G, GF, FOLDER, dirIds, stamp, importDrive, rekeyMany, busy: p => saving.has(p), invalidate: () => dlist.clear() } };
+window.MD = { armDelete, removeArmed, $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, base, lang: () => lang, drive: { DriveSource, dapi, driveToken, G, GF, FOLDER, dirIds, stamp, importDrive, rekeyMany, busy: p => saving.has(p), invalidate: () => dlist.clear() } };
 MD.ready = (async function init() {
   applyI18n();
   $('#btn-auto').setAttribute('aria-pressed', auto);
