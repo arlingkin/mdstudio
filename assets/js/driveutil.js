@@ -3,7 +3,9 @@
 const M = window.MD;
 if (!M) return;
 const { $, S, t, toast, base } = M, D = M.drive, NS = 'http://www.w3.org/2000/svg';
-const box = $('#dtree'), wrapEl = $('#dwrap'), foldBtn = $('#dx-fold');
+const box = $('#dtree'), wrapEl = $('#dwrap'), foldBtn = $('#dx-fold'), outEl = $('#dx-out');
+const signedOut = () => wrapEl.classList.contains('out');
+const setSigned = on => { wrapEl.classList.toggle('out', !on); outEl.hidden = on; };
 const GAPPS = 'application/vnd.google-apps';
 const ROOT = { id: 'root', name: 'drive' };
 let stack = [ROOT], items = [], seq = 0, menuEl = null;
@@ -35,7 +37,7 @@ const enc = encodeURIComponent;
 const openable = x => !x.mimeType.startsWith(GAPPS) && !M.BIN.test(x.name);
 const fmtDate = s => { try { return new Date(s).toLocaleDateString(M.lang(), { day: 'numeric', month: 'short' }); } catch { return ''; } };
 const validName = n => n && n.length <= 200 && !/[\\/\0]/.test(n) && n !== '.' && n !== '..';
-const refreshIfOpen = () => { if (!wrapEl.hidden && !folded) load(stack); };
+const refreshIfOpen = () => { if (!signedOut() && !folded) load(stack); };
 const dropDirIds = p => { for (const k of [...D.dirIds.keys()]) if (k === p || k.startsWith(p + '/')) D.dirIds.delete(k); };
 const changed = () => { par.clear(); D.invalidate(); };
 
@@ -175,7 +177,7 @@ async function load(st = stack, silent) {
     if (silent) await D.driveToken(true);
     list = await listAt(st);
   } catch (e) {
-    if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); if (silent) stale = true; else toast(M.errMsg(e)); }
+    if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); if (silent && e.message === 'login') M.driveUI.reset(); else if (silent) stale = true; else toast(M.errMsg(e)); }
     return;
   }
   if (n !== loadSeq) return;
@@ -190,11 +192,11 @@ function fold(on) {
   folded = on;
   wrapEl.classList.toggle('fold', on);
   foldBtn.setAttribute('aria-expanded', String(!on));
-  if (!on && stale && !wrapEl.hidden) load(stack, true);
+  if (!on && stale && !signedOut()) load(stack, true);
 }
 const refresh = () => {
   changed();
-  if (wrapEl.hidden) return;
+  if (signedOut()) return;
   if (folded) { stale = true; return; }
   load(stack, true);
 };
@@ -385,7 +387,7 @@ async function saveAs(f) {
 $('#dx-new').addEventListener('click', newFolder);
 $('#dx-refresh').addEventListener('click', () => { changed(); load(stack); });
 $('#dx-save').addEventListener('click', () => { const f = M.cur(); if (f) saveCopy(f, { id: here().id, path: pathOf(stack) }); else toast(t('dx.nofile')); });
-foldBtn.addEventListener('click', () => fold(!folded));
+foldBtn.addEventListener('click', () => { fold(!folded); M.LS.set('mdstudio-dfold', folded ? '1' : '0'); });
 
 box.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey || !(e.target.classList.contains('dx-main') || e.target.classList.contains('dx-more'))) return;
@@ -400,18 +402,26 @@ box.addEventListener('keydown', e => {
   else if (e.key === 'F2' && x) { e.preventDefault(); rename(x); }
   else if (e.key === 'Delete' && x) { e.preventDefault(); trash(x); }
 });
-const wake = () => { if (document.visibilityState === 'visible' && !wrapEl.hidden && Date.now() - lastAt > 5000) refresh(); };
+const wake = () => { if (document.visibilityState === 'visible' && !signedOut() && Date.now() - lastAt > 5000) refresh(); };
 document.addEventListener('visibilitychange', wake);
-addEventListener('online', () => { if (!wrapEl.hidden) refresh(); });
+addEventListener('online', () => { if (!signedOut()) refresh(); else D.driveToken(true).then(restoreView).catch(() => {}); });
 const prevRender = M.afterRender;
 M.afterRender = () => { if (prevRender) prevRender(); markActive(); };
 
 M.driveUI = {
-  open: () => { fold(false); return load(stack); },
+  open: () => { setSigned(true); fold(false); return load(stack); },
   refresh,
   soon,
-  repaint: () => { if (!wrapEl.hidden && items.length) paint(); },
-  reset: () => { stack = [ROOT]; items = []; stale = false; par.clear(); closeMenu(); box.replaceChildren(); fold(false); },
+  repaint: () => { if (!signedOut() && items.length) paint(); },
+  reset: () => { stack = [ROOT]; items = []; stale = false; par.clear(); closeMenu(); box.replaceChildren(); setSigned(false); fold(false); },
   saveAs
 };
+const restoreView = async () => {
+  const keep = M.LS.get('mdstudio-dfold') === '1';
+  await M.driveUI.open();
+  if (keep) fold(true);
+};
+fold(M.LS.get('mdstudio-dfold') === '1');
+// Restore an existing session; otherwise show the signed-out panel (no redirect).
+D.driveToken(true).then(restoreView).catch(() => setSigned(false));
 })();

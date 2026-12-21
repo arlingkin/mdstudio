@@ -357,6 +357,9 @@ pop.addEventListener('click', e => { const b = e.target.closest('.gh-ex'); if (b
 document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !pbtn.contains(e.target)) setPop(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { setPop(false); pbtn.focus(); } });
 
+const ghFold = on => { $('#ghwrap').classList.toggle('fold', on); $('#gh-fold').setAttribute('aria-expanded', String(!on)); if (on) setPop(false); };
+ghFold(MD.LS.get('mdstudio-ghfold') === '1');
+$('#gh-fold').addEventListener('click', () => { const on = !$('#ghwrap').classList.contains('fold'); ghFold(on); MD.LS.set('mdstudio-ghfold', on ? '1' : '0'); });
 $('#gh-go').addEventListener('click', () => go($('#gh-url').value));
 $('#gh-url').addEventListener('keydown', e => { if (e.key === 'Enter') go(e.target.value); });
 $('#gh-commit').addEventListener('click', commit);

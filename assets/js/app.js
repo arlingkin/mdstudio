@@ -245,7 +245,6 @@ async function importDrive(m, path) {
 async function openDrive() {
   try {
     await driveToken();
-    dwrap.hidden = false;
     app.classList.add('tree-open');
     if (!window.MD || !MD.driveUI) throw new Error('nobackend');
     await MD.driveUI.open();
@@ -814,6 +813,15 @@ function renderTree() {
       rb.textContent = t('tree.showall');
       rb.addEventListener('click', () => setMdOnly(false, true));
       p.append(' ', rb);
+    } else {
+      for (const [id, key] of [['#btn-new', 'act.new'], ['#btn-open', 'act.open']]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn tree-reset';
+        b.textContent = t(key);
+        b.addEventListener('click', () => $(id).click());
+        p.append(b);
+      }
     }
     tree.replaceChildren(p);
   }
@@ -854,7 +862,7 @@ async function deleteDrive(p = S.active) {
   } catch (e) { toast(errMsg(e)); return; }
   dlist.clear();
   removeFiles([p], true);
-  if (!dwrap.hidden && window.MD && MD.driveUI) MD.driveUI.refresh();
+  if (!dwrap.classList.contains('out') && window.MD && MD.driveUI) MD.driveUI.refresh();
   toast(t('dd.done', { n: base(p) }));
 }
 function removeFiles(paths, yes) {
@@ -992,6 +1000,11 @@ $('#btn-open').addEventListener('click', openFiles);
 $('#btn-folder').addEventListener('click', openFolder);
 $('#btn-save').addEventListener('click', () => save(cur(), false, true));
 $('#btn-drive').addEventListener('click', openDrive);
+$('#dx-login').addEventListener('click', e => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  openDrive().finally(() => { b.disabled = false; });
+});
 $('#btn-todrive').addEventListener('click', () => save(cur(), true));
 $('#btn-auto').addEventListener('click', () => {
   auto = !auto;
@@ -1013,7 +1026,6 @@ $('#btn-ro').addEventListener('click', () => {
 $('#btn-glogout').addEventListener('click', async () => {
   await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => {});
   tok = null;
-  dwrap.hidden = true;
   if (window.MD && MD.driveUI) MD.driveUI.reset();
 });
 $('#btn-theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));

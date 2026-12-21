@@ -289,6 +289,7 @@ function showGh(v) {
   const w = $('#ghwrap'), i = $('#gh-url');
   if (typeof v === 'string') i.value = v;
   w.scrollIntoView({ block: 'start' });
+  if (w.classList.contains('fold')) $('#gh-fold').click();
   w.classList.remove('flash');
   void w.offsetWidth;
   w.classList.add('flash');
