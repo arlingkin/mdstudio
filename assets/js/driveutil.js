@@ -140,12 +140,15 @@ const shownItems = () => items.filter(x => x.folder || !M.isMdOnly() || M.isMd(x
 const picks = () => shownItems().filter(x => picked.has(x.id));
 function syncPick() {
   box.querySelectorAll('.pk').forEach(c => { c.checked = picked.has(c.value); });
-  const n = picks().length, del = box.querySelector('.dx-seldel'), all = box.querySelector('.dx-selall span');
+  const n = picks().length, del = box.querySelector('.dx-seldel'), all = box.querySelector('.dx-selall');
   if (!del) return;
   del.disabled = !n;
   del.querySelector('.dx-n').textContent = n ? ' ' + n : '';
-  all.dataset.i18n = n && n === shownItems().length ? 'sel.none' : 'sel.all';
-  all.textContent = t(all.dataset.i18n);
+  box.querySelector('.dx-selmove').disabled = !n;
+  const every = n > 0 && n === shownItems().length;
+  all.dataset.i18nLabel = every ? 'sel.none' : 'sel.all';
+  all.title = all.ariaLabel = t(all.dataset.i18nLabel);
+  all.setAttribute('aria-pressed', every);
 }
 function setPicking(on) {
   picking = on;
@@ -157,15 +160,20 @@ const toggle = id => { picked.has(id) ? picked.delete(id) : picked.add(id); sync
 function pickBar() {
   const bar = el('div', 'sel-bar');
   bar.setAttribute('role', 'toolbar');
-  const make = (cls, key) => {
-    const b = btn('btn ' + cls), s = el('span', '', t(key));
-    s.dataset.i18n = key;
-    b.append(s);
+  const make = (cls, key, icon) => {
+    const b = btn('btn ' + cls, t(key));
+    b.dataset.i18nLabel = key;
+    b.title = t(key);
+    b.append(ic(icon));
     return b;
   };
-  const all = make('dx-selall', 'sel.all'), del = make('dx-seldel', 'sel.rm'), done = make('', 'sel.done');
-  del.prepend(ic('trash-2'));
+  const all = make('dx-selall', 'sel.all', 'square-check'), mv = make('dx-selmove', 'dx.move', 'folder-input');
+  const del = make('dx-seldel', 'sel.del', 'trash-2'), done = make('', 'sel.done', 'check');
+  const word = el('small', '', t('sel.move'));
+  word.dataset.i18n = 'sel.move';
+  mv.append(word);
   del.append(el('span', 'dx-n'));
+  mv.addEventListener('click', () => { const list = picks(); if (list.length) moveMany(list, mv); });
   all.addEventListener('click', () => {
     const every = picks().length === shownItems().length;
     picked.clear();
@@ -177,7 +185,7 @@ function pickBar() {
     if (list.length && M.armDelete(del, list.map(x => x.id).join(), list.length)) trashMany(list, del);
   });
   done.addEventListener('click', () => setPicking(false));
-  bar.append(all, del, done);
+  bar.append(all, mv, del, done);
   return bar;
 }
 async function trashMany(list, button) {
@@ -316,7 +324,7 @@ function pick(o) {
     dlg.append(h, body, foot);
     const finish = v => { if (done) return; done = true; res(v); if (dlg.open) dlg.close(); };
     const draw = () => {
-      const ul = el('ul', 'dx-list'), dirs = list.filter(x => x.folder && x.id !== o.exclude);
+      const ul = el('ul', 'dx-list'), dirs = list.filter(x => x.folder && !(o.exclude || []).includes(x.id));
       for (const x of dirs) {
         const li = el('li', 'dx-row dir'), b = btn('dx-main');
         b.append(ic('folder'), el('span', 'dx-name', x.name));
@@ -406,27 +414,56 @@ async function rename(x) {
     toast(t('dx.renamed', { n }));
   } catch (e) { toast(M.errMsg(e)); }
 }
+// Moves one Drive item and returns the workspace path pairs to rekey.
+async function moveOne(x, a, dest, src) {
+  par.delete(x.id);
+  const old = await parentsOf(x.id);
+  const m = await patch(x.id, {}, `&addParents=${enc(dest.id)}&removeParents=${enc(old.join(','))}`);
+  const from = src + '/' + clean(x.name), to = dest.path + '/' + clean(x.name);
+  if (x.folder) { dropDirIds(from); return remap(a, from, to); }
+  a.forEach(f => { f.src = { ...f.src, ...D.stamp(m) }; });
+  return a.map(f => [f.path, to]);
+}
+async function moveMany(list, button) {
+  const src = pathOf(stack), from = here().id;
+  const dest = await pick({ title: t('dx.pick.moven', { n: list.length }), ok: t('dx.here.move'), exclude: list.filter(x => x.folder).map(x => x.id) });
+  if (!dest) return;
+  if (dest.id === from) { toast(t('dx.same')); return; }
+  button.disabled = true;
+  let moved = 0, skipped = 0;
+  try {
+    const found = [];
+    for (const x of list) found.push([x, await affected(x)]);
+    if (busy(found.flatMap(([, a]) => a))) { toast(t('rn.busy')); return; }
+    for (const [x, a] of found) {
+      const to = dest.path + '/' + clean(x.name);
+      // Never create a duplicate name or overwrite an open workspace file.
+      if (dest.names.has(x.name) || S.files.has(to) || a.some(f => S.files.has(to + f.path.slice((src + '/' + clean(x.name)).length)))) { skipped++; continue; }
+      const pairs = await moveOne(x, a, dest, src);
+      dest.names.add(x.name);
+      moved++;
+      if (pairs.length) D.rekeyMany(pairs);
+    }
+  } catch (e) { toast(M.errMsg(e)); }
+  finally {
+    button.disabled = false;
+    if (moved) {
+      changed();
+      setPicking(false);
+      await load(stack);
+    }
+    if (moved || skipped) toast(t(skipped ? 'dx.movedskip' : 'dx.moved', { n: moved, s: skipped, d: dest.name }));
+  }
+}
 async function move(x) {
-  const dest = await pick({ title: t('dx.pick.move', { n: x.name }), ok: t('dx.here.move'), exclude: x.folder ? x.id : null });
+  const dest = await pick({ title: t('dx.pick.move', { n: x.name }), ok: t('dx.here.move'), exclude: x.folder ? [x.id] : [] });
   if (!dest) return;
   if (dest.id === here().id) { toast(t('dx.same')); return; }
   if (dest.names.has(x.name)) { toast(t('dx.exists')); return; }
   try {
     const a = await affected(x);
     if (busy(a)) { toast(t('rn.busy')); return; }
-    par.delete(x.id);
-    const cur = await parentsOf(x.id);
-    const m = await patch(x.id, {}, `&addParents=${enc(dest.id)}&removeParents=${enc(cur.join(','))}`);
-    const src = pathOf(stack);
-    let pairs;
-    if (x.folder) {
-      const from = src + '/' + clean(x.name), to = dest.path + '/' + clean(x.name);
-      dropDirIds(from);
-      pairs = remap(a, from, to);
-    } else {
-      a.forEach(f => { f.src = { ...f.src, ...D.stamp(m) }; });
-      pairs = a.map(f => [f.path, dest.path + '/' + clean(x.name)]);
-    }
+    const pairs = await moveOne(x, a, dest, pathOf(stack));
     changed();
     if (pairs.length) D.rekeyMany(pairs);
     await load(stack);

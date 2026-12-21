@@ -278,5 +278,8 @@ const T = {
   'logout.done': { en: 'Signed out of Drive', id: 'Sudah keluar dari Drive' },
   'logout.fail': { en: 'Sign out failed. Check your connection.', id: 'Gagal keluar. Periksa koneksimu.' },
   'dx.del.many': { en: 'Move {n} items to the Google Drive trash?', id: 'Pindahkan {n} item ke sampah Google Drive?' },
+  'sel.move': { en: 'move', id: 'pindahkan' },
+  'dx.pick.moven': { en: 'Move {n} items to…', id: 'Pindahkan {n} item ke…' },
+  'dx.movedskip': { en: '{n} moved, {s} skipped (same name already there)', id: '{n} dipindahkan, {s} dilewati (nama sama sudah ada)' },
   'dx.fold': { en: 'Show / hide Drive list', id: 'Tampilkan / sembunyikan daftar Drive' },
 };

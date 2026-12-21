@@ -737,9 +737,10 @@ function syncSel() {
   $('#btn-sel').setAttribute('aria-pressed', selMode);
   $('#sel-bar').hidden = !selMode;
   $('#btn-seldel').disabled = !sel.size;
-  const vis = visiblePaths(), all = vis.length > 0 && sel.size === vis.length, sa = $('#sel-all');
-  sa.dataset.i18n = all ? 'sel.none' : 'sel.all';
-  sa.textContent = t(sa.dataset.i18n);
+  const vis = visiblePaths(), all = vis.length > 0 && sel.size === vis.length, sa = $('#btn-selall');
+  sa.dataset.i18nLabel = all ? 'sel.none' : 'sel.all';
+  sa.title = sa.ariaLabel = t(sa.dataset.i18nLabel);
+  sa.setAttribute('aria-pressed', all);
   $('#sel-n').textContent = sel.size ? ' ' + sel.size : '';
 }
 function setSel(on) { selMode = on; if (!on) sel.clear(); renderTree(); }
@@ -814,11 +815,12 @@ function renderTree() {
       rb.addEventListener('click', () => setMdOnly(false, true));
       p.append(' ', rb);
     } else {
-      for (const [id, key] of [['#btn-new', 'act.new'], ['#btn-open', 'act.open']]) {
+      for (const [id, key, icon] of [['#btn-new', 'act.new', 'file-plus'], ['#btn-open', 'act.open', 'folder-open']]) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn tree-reset';
-        b.textContent = t(key);
+        b.title = b.ariaLabel = t(key);
+        b.innerHTML = `<svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#${icon}"/></svg>`;
         b.addEventListener('click', () => $(id).click());
         p.append(b);
       }

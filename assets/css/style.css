@@ -476,6 +476,10 @@ a.img-miss { color: var(--link); text-decoration: none; }
 .sel-bar[hidden] { display: none; }
 .sel-bar .btn { padding: .1rem .5rem; font-size: 12px; min-height: 28px; white-space: nowrap; }
 .sel-bar #btn-seldel, .sel-bar .dx-seldel { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; }
+.sel-bar .btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-width: 40px; }
+.sel-bar .dx-selmove small { font-size: 10px; text-transform: lowercase; }
+.sel-bar .dx-selmove { margin-left: auto; }
+.sel-bar .dx-selmove + .dx-seldel { margin-left: 0; }
 #dtree .sel-bar { margin: 0 .5rem; border: 1px solid var(--line-soft); border-top: 0; }
 @media (max-width: 800px) {
   .side .rm { align-items: center; justify-content: center; padding: .5rem .65rem; margin: -.5rem 0; }
