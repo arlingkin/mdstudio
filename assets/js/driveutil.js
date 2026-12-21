@@ -5,7 +5,7 @@ if (!M) return;
 const { $, S, t, toast, base } = M, D = M.drive, NS = 'http://www.w3.org/2000/svg';
 const box = $('#dtree'), wrapEl = $('#dwrap'), foldBtn = $('#dx-fold'), outEl = $('#dx-out');
 const signedOut = () => wrapEl.classList.contains('out');
-const setSigned = on => { wrapEl.classList.toggle('out', !on); outEl.hidden = on; };
+const setSigned = on => { wrapEl.classList.toggle('out', !on); outEl.hidden = on; $('#btn-dlogout').disabled = !on; };
 const GAPPS = 'application/vnd.google-apps';
 const ROOT = { id: 'root', name: 'drive' };
 let stack = [ROOT], items = [], seq = 0, menuEl = null;
@@ -134,6 +134,82 @@ function crumbs(st, go) {
 const rowItem = new WeakMap();
 let pendingFocus = null, stale = false, folded = false, lastAt = 0, timer = 0;
 
+let picking = false;
+const picked = new Set();
+const shownItems = () => items.filter(x => x.folder || !M.isMdOnly() || M.isMd(x.name));
+const picks = () => shownItems().filter(x => picked.has(x.id));
+function syncPick() {
+  box.querySelectorAll('.pk').forEach(c => { c.checked = picked.has(c.value); });
+  const n = picks().length, del = box.querySelector('.dx-seldel'), all = box.querySelector('.dx-selall span');
+  if (!del) return;
+  del.disabled = !n;
+  del.querySelector('.dx-n').textContent = n ? ' ' + n : '';
+  all.dataset.i18n = n && n === shownItems().length ? 'sel.none' : 'sel.all';
+  all.textContent = t(all.dataset.i18n);
+}
+function setPicking(on) {
+  picking = on;
+  picked.clear();
+  $('#dx-sel').setAttribute('aria-pressed', on);
+  if (!signedOut()) paint();
+}
+const toggle = id => { picked.has(id) ? picked.delete(id) : picked.add(id); syncPick(); };
+function pickBar() {
+  const bar = el('div', 'sel-bar');
+  bar.setAttribute('role', 'toolbar');
+  const make = (cls, key) => {
+    const b = btn('btn ' + cls), s = el('span', '', t(key));
+    s.dataset.i18n = key;
+    b.append(s);
+    return b;
+  };
+  const all = make('dx-selall', 'sel.all'), del = make('dx-seldel', 'sel.rm'), done = make('', 'sel.done');
+  del.prepend(ic('trash-2'));
+  del.append(el('span', 'dx-n'));
+  all.addEventListener('click', () => {
+    const every = picks().length === shownItems().length;
+    picked.clear();
+    if (!every) shownItems().forEach(x => picked.add(x.id));
+    syncPick();
+  });
+  del.addEventListener('click', () => {
+    const list = picks();
+    if (list.length && M.armDelete(del, list.map(x => x.id).join(), list.length)) trashMany(list, del);
+  });
+  done.addEventListener('click', () => setPicking(false));
+  bar.append(all, del, done);
+  return bar;
+}
+async function trashMany(list, button) {
+  button.disabled = true;
+  const at = pathOf(stack), gone = [];
+  let count = 0;
+  try {
+    const found = [];
+    for (const x of list) found.push([x, await affected(x)]);
+    const local = found.flatMap(([, a]) => a);
+    if (busy(local)) { toast(t('rn.busy')); return; }
+    const dirty = local.filter(f => f.dirty).length;
+    if (dirty && !confirm(t('dx.del.many', { n: list.length }) + '\n' + t('rm.dirty', { n: dirty }))) return;
+    for (const [x, a] of found) {
+      await patch(x.id, { trashed: true });
+      count++;
+      gone.push(...a);
+      if (x.folder) dropDirIds(at + '/' + clean(x.name));
+    }
+  } catch (e) { toast(M.errMsg(e)); }
+  finally {
+    button.disabled = false;
+    if (count) {
+      changed();
+      if (gone.length) M.remove(gone.map(f => f.path), true);
+      setPicking(false);
+      await load(stack);
+      toast(t('dd.done', { n: count }));
+    }
+  }
+}
+$('#dx-sel').addEventListener('click', () => { fold(false); setPicking(!picking); });
 function paint() {
   const had = box.contains(document.activeElement);
   const keep = had ? (pendingFocus || (document.activeElement.closest('.dx-row') || {}).dataset?.id) : null;
@@ -147,14 +223,24 @@ function paint() {
     rowItem.set(li, x);
     main.title = x.name + (x.modifiedTime ? ' · ' + new Date(x.modifiedTime).toLocaleString(M.lang()) : '');
     main.append(ic(x.folder ? 'folder' : 'file-text'), el('span', 'dx-name', x.name), el('span', 'dx-date', x.modifiedTime ? fmtDate(x.modifiedTime) : ''));
-    if (x.folder) main.addEventListener('click', () => load(stack.concat({ id: x.id, name: x.name })));
-    else if (openable(x)) main.addEventListener('click', () => openFile(x));
-    else main.disabled = true;
+    if (x.folder) main.addEventListener('click', () => picking ? toggle(x.id) : load(stack.concat({ id: x.id, name: x.name })));
+    else main.addEventListener('click', () => picking ? toggle(x.id) : openable(x) && openFile(x));
+    if (!x.folder && !openable(x)) main.disabled = !picking;
+    if (picking) {
+      const c = el('input', 'pk');
+      c.type = 'checkbox';
+      c.value = x.id;
+      c.checked = picked.has(x.id);
+      c.setAttribute('aria-label', x.name);
+      c.addEventListener('change', () => toggle(x.id));
+      li.append(c);
+    }
     more.append(ic('ellipsis'));
     more.setAttribute('aria-haspopup', 'menu');
     more.addEventListener('click', e => { e.stopPropagation(); showMenu(more, x); });
     li.addEventListener('contextmenu', e => { e.preventDefault(); showMenu(more, x, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined); });
-    li.append(main, more);
+    li.append(main);
+    if (!picking) li.append(more);
     ul.append(li);
   }
   if (!shown.length) {
@@ -167,7 +253,8 @@ function paint() {
     }
     ul.append(li);
   }
-  box.replaceChildren(crumbs(stack, st => load(st)), ul);
+  box.replaceChildren(...[crumbs(stack, st => load(st)), picking && pickBar(), ul].filter(Boolean));
+  if (picking) syncPick();
   box.dataset.path = pathOf(stack);
   if (had) {
     const tgt = (keep && box.querySelector(`.dx-row[data-id="${keep}"] .dx-main`)) || box.querySelector('.dx-row .dx-main') || box.querySelector('.dx-crumb[aria-current]');
@@ -191,6 +278,7 @@ async function load(st = stack, silent) {
   box.setAttribute('aria-busy', 'false');
   stale = false;
   lastAt = Date.now();
+  if (st[st.length - 1].id !== here().id) picked.clear();
   stack = st;
   items = list;
   paint();
@@ -420,7 +508,7 @@ M.driveUI = {
   refresh,
   soon,
   repaint: () => { if (!signedOut() && items.length) paint(); },
-  reset: () => { stack = [ROOT]; items = []; stale = false; par.clear(); closeMenu(); box.replaceChildren(); setSigned(false); fold(false); },
+  reset: () => { stack = [ROOT]; items = []; picking = false; picked.clear(); $('#dx-sel').setAttribute('aria-pressed', false); stale = false; par.clear(); closeMenu(); box.replaceChildren(); setSigned(false); fold(false); },
   saveAs
 };
 const restoreView = async () => {

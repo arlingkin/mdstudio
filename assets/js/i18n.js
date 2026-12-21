@@ -273,5 +273,10 @@ const T = {
   'gh.fold': { en: 'Show / hide GitHub section', id: 'Tampilkan / sembunyikan bagian GitHub' },
   'del.again': { en: 'Click again to delete: {n}', id: 'Klik sekali lagi untuk menghapus: {n}' },
   'del.tap': { en: 'Click again', id: 'Klik lagi' },
+  'logout.again': { en: 'Click again to sign out of Drive', id: 'Klik sekali lagi untuk keluar dari Drive' },
+  'logout.confirm': { en: 'Sign out of Google Drive?', id: 'Keluar dari Google Drive?' },
+  'logout.done': { en: 'Signed out of Drive', id: 'Sudah keluar dari Drive' },
+  'logout.fail': { en: 'Sign out failed. Check your connection.', id: 'Gagal keluar. Periksa koneksimu.' },
+  'dx.del.many': { en: 'Move {n} items to the Google Drive trash?', id: 'Pindahkan {n} item ke sampah Google Drive?' },
   'dx.fold': { en: 'Show / hide Drive list', id: 'Tampilkan / sembunyikan daftar Drive' },
 };

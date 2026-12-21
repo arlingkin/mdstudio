@@ -474,8 +474,9 @@ a.img-miss { color: var(--link); text-decoration: none; }
 #tree.selecting .rm { display: none; }
 .sel-bar { display: flex; align-items: center; gap: .4rem; position: sticky; top: 0; z-index: 1; padding: .3rem .5rem; background: var(--paper); border-bottom: 1px solid var(--line-soft); }
 .sel-bar[hidden] { display: none; }
-.sel-bar .btn { padding: .1rem .5rem; font-size: 12px; min-height: 28px; }
-.sel-bar #btn-seldel { margin-left: auto; }
+.sel-bar .btn { padding: .1rem .5rem; font-size: 12px; min-height: 28px; white-space: nowrap; }
+.sel-bar #btn-seldel, .sel-bar .dx-seldel { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; }
+#dtree .sel-bar { margin: 0 .5rem; border: 1px solid var(--line-soft); border-top: 0; }
 @media (max-width: 800px) {
   .side .rm { align-items: center; justify-content: center; padding: .5rem .65rem; margin: -.5rem 0; }
   .sel-bar .btn { min-height: 40px; padding: 0 .75rem; }

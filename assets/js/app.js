@@ -874,7 +874,7 @@ function disarm() {
   armed = null;
 }
 // Two-click guard: true only on a second, deliberate click (not a bounce) on the same control.
-function armDelete(el, key, name, reset) {
+function armDelete(el, key, name, reset, msg = 'del.again') {
   if (armed && armed.el === el && armed.key === key) {
     if (Date.now() - armed.at < 350) return false;
     disarm();
@@ -883,7 +883,7 @@ function armDelete(el, key, name, reset) {
   disarm();
   el.classList.add('armed');
   armed = { el, key, reset, at: Date.now(), timer: setTimeout(disarm, 4000) };
-  toast(t('del.again', { n: name }));
+  toast(t(msg, { n: name }));
   return false;
 }
 // Unsaved changes still get the explicit dialog.
@@ -1055,10 +1055,20 @@ $('#btn-ro').addEventListener('click', () => {
   $('#btn-ro').setAttribute('aria-pressed', f.ro);
   persist(f);
 });
-$('#btn-glogout').addEventListener('click', async () => {
-  await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => {});
+async function driveLogout() {
+  const r = await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => null);
+  if (!r || !r.ok) { toast(t('logout.fail')); return; }
   tok = null;
+  dirIds.clear();
+  dirIds.set('drive', 'root');
+  dlist.clear();
   if (window.MD && MD.driveUI) MD.driveUI.reset();
+  toast(t('logout.done'));
+}
+for (const id of ['#btn-glogout', '#btn-dlogout']) $(id).addEventListener('click', e => {
+  // Scripted clicks (command palette) cannot arm, so they ask with a dialog.
+  if (!e.isTrusted) { if (confirm(t('logout.confirm'))) driveLogout(); }
+  else if (armDelete(e.currentTarget, 'logout', '', null, 'logout.again')) driveLogout();
 });
 $('#btn-theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
 $('#btn-accent').addEventListener('click', () => setAccent(ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length], true));
