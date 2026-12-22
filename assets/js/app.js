@@ -119,7 +119,7 @@ const LocalSource = {
 };
 
 const G = 'https://www.googleapis.com/drive/v3', GU = 'https://www.googleapis.com/upload/drive/v3';
-const GF = 'id,name,modifiedTime,version,mimeType,size,md5Checksum';
+const GF = 'id,name,modifiedTime,version,mimeType,size,md5Checksum,webViewLink';
 const FOLDER = 'application/vnd.google-apps.folder';
 let tok = null;
 const dirIds = new Map([['drive', 'root']]);
@@ -1430,7 +1430,7 @@ const SAMPLE = {
   ].join('\n')
 };
 
-window.MD = { armDelete, removeArmed, $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, base, lang: () => lang, drive: { DriveSource, dapi, driveToken, G, GF, FOLDER, dirIds, stamp, importDrive, rekeyMany, busy: p => saving.has(p), invalidate: () => dlist.clear() } };
+window.MD = { clip, armDelete, removeArmed, $, $$, LS, esc, dirOf, joinP, isMd, S, t, toast, persist, DB, openTab, renderAll, cur, remove: removeFiles, setMdOnly, isMdOnly: () => mdOnly, BIN, MAXB, errMsg, base, lang: () => lang, drive: { DriveSource, dapi, driveToken, G, GF, FOLDER, dirIds, stamp, importDrive, rekeyMany, busy: p => saving.has(p), invalidate: () => dlist.clear() } };
 MD.ready = (async function init() {
   applyI18n();
   $('#btn-auto').setAttribute('aria-pressed', auto);
