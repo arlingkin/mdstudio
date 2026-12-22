@@ -13,9 +13,21 @@ jobs:
     env:
       TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
+      # Skip instead of failing when the secret is empty or Vercel rejects it.
+      # Other API or network errors still deploy, so real outages stay visible.
       - id: check
         run: |
-          if [ -n "$TOKEN" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+          ready=false
+          if [ -z "${TOKEN//[[:space:]]/}" ]; then
+            echo "::notice::VERCEL_TOKEN is empty, deploy skipped."
+          else
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H "Authorization: Bearer $TOKEN" https://api.vercel.com/v2/user || true)
+            case "$code" in
+              401|403) echo "::warning::VERCEL_TOKEN was rejected by Vercel (HTTP $code), deploy skipped." ;;
+              *) ready=true ;;
+            esac
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: gate
