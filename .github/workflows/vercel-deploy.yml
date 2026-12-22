@@ -13,21 +13,9 @@ jobs:
     env:
       TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
-      # Skip instead of failing when the secret is empty or Vercel rejects it.
-      # Other API or network errors still deploy, so real outages stay visible.
       - id: check
         run: |
-          ready=false
-          if [ -z "${TOKEN//[[:space:]]/}" ]; then
-            echo "::notice::VERCEL_TOKEN is empty, deploy skipped."
-          else
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H "Authorization: Bearer $TOKEN" https://api.vercel.com/v2/user || true)
-            case "$code" in
-              401|403) echo "::warning::VERCEL_TOKEN was rejected by Vercel (HTTP $code), deploy skipped." ;;
-              *) ready=true ;;
-            esac
-          fi
-          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          if [ -n "$TOKEN" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
 
   deploy:
     needs: gate
@@ -43,14 +31,25 @@ jobs:
       - name: Install Vercel CLI
         run: npm install -g vercel
 
+      # A token that cannot reach the project skips the deploy with a warning instead of
+      # failing the run; Vercel's Git integration still deploys main.
       - name: Link to mdstudio project
+        id: link
+        continue-on-error: true
         run: vercel link --yes --project mdstudio --token ${{ secrets.VERCEL_TOKEN }}
 
+      - name: Report skipped deploy
+        if: steps.link.outcome != 'success'
+        run: echo "::warning::Could not link with VERCEL_TOKEN, deploy skipped. Check the token and its project access."
+
       - name: Pull Vercel environment
+        if: steps.link.outcome == 'success'
         run: vercel pull --yes --environment=production --token ${{ secrets.VERCEL_TOKEN }}
 
       - name: Build project artifacts
+        if: steps.link.outcome == 'success'
         run: vercel build --prod --token ${{ secrets.VERCEL_TOKEN }}
 
       - name: Deploy to Vercel (production)
+        if: steps.link.outcome == 'success'
         run: vercel deploy --prebuilt --prod --yes --token ${{ secrets.VERCEL_TOKEN }}
