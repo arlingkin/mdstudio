@@ -209,6 +209,17 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
 .fmt button { display: inline-flex; background: none; border: 1px solid transparent; border-radius: 8px; padding: .3rem .45rem; color: var(--muted); cursor: pointer; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .fmt button:hover { color: var(--ink); background: var(--line-soft); }
 .fmt .sep { margin: .2rem .35rem; }
+.fmt button[aria-expanded="true"] { color: var(--ink); background: var(--line-soft); }
+/* Desktop wraps so no button is hidden behind a mouse-unfriendly sideways scroll; phones keep one row. */
+.fmt { flex-wrap: wrap; }
+.fmt-pop button { font-family: inherit; }
+.fmt-dot { --ac: var(--blue); width: 9px; height: 9px; margin: 0 .2rem; border-radius: 50%; background: var(--ac); flex: none; }
+.fmt-dot-tip { --ac: var(--cyan); }
+.fmt-dot-important { --ac: var(--violet); }
+.fmt-dot-warning { --ac: var(--orange); }
+.fmt-dot-caution { --ac: var(--orange); border-radius: 2px; }
+.md details { margin: 1em 0; padding: .5em .9em; border: 1px solid var(--line); border-radius: var(--radius); }
+.md summary { cursor: pointer; font-weight: 700; }
 .gutter { display: none; flex: 0 0 6px; margin: 0 -3px; z-index: 1; cursor: col-resize; touch-action: none; transition: background var(--dur-fast) var(--ease); }
 .gutter:hover, .gutter.drag, .gutter:focus-visible { background: var(--blue); }
 .panes.dragging { user-select: none; }
@@ -295,7 +306,8 @@ body.focus .app { grid-template-columns: 1fr; }
   .panes { flex-direction: column; }
   .app[data-mode="split"][data-kind="md"] .editor { border-right: 0; border-bottom: 1px solid var(--line-soft); }
   .app[data-mode="split"] .preview { padding: .75rem; }
-  .fmt { order: 9; border-bottom: 0; border-top: 1px solid var(--line-soft); padding: .2rem .35rem; }
+  .fmt { order: 9; flex-wrap: nowrap; border-bottom: 0; border-top: 1px solid var(--line-soft); padding: .2rem 1.75rem .2rem .35rem; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.75rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 1.75rem), transparent); }
+  .fmt button, .fmt .sep { flex: none; }
   .fmt button { padding: 0; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
   .hl, .ta { font-size: 16px; }
   .preview { padding: 1rem; }

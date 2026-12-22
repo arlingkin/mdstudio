@@ -115,6 +115,7 @@ function wrap(l, r, ph) {
   ins(l + sel + r, s, e);
   ta.setSelectionRange(s + l.length, s + l.length + sel.length);
 }
+const selected = () => ta.value.slice(ta.selectionStart, ta.selectionEnd);
 function prefix(make, re) {
   const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
   const a = v.lastIndexOf('\n', s - 1) + 1;
@@ -158,14 +159,94 @@ const FMT = {
   },
   table: () => block('| Column | Column |\n| --- | --- |\n|  |  |\n'),
   block: () => { const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd); block('```\n' + sel + '\n```\n', [4, 4 + sel.length]); },
-  hr: () => block('\n---\n\n')
+  hr: () => block('\n---\n\n'),
+  mark: () => wrap('==', '==', 'text'),
+  // The ^x^ syntax does not allow spaces, so longer selections use the HTML tag.
+  sup: () => /\s/.test(selected()) ? wrap('<sup>', '</sup>', '2') : wrap('^', '^', '2'),
+  sub: () => wrap('<sub>', '</sub>', '2'),
+  kbd: () => wrap('<kbd>', '</kbd>', 'Ctrl'),
+  math: () => wrap('$', '$', 'x^2'),
+  mathblock: () => { const body = selected() || 'E = mc^2'; block('$$\n' + body + '\n$$\n', [3, 3 + body.length]); },
+  mermaid: () => { const body = selected() || 'flowchart LR\n  A[Start] --> B[Finish]'; block('```mermaid\n' + body + '\n```\n', [11, 11 + body.length]); },
+  image: () => {
+    const s = ta.selectionStart, sel = selected(), isUrl = /^https?:\/\/\S+$/.test(sel);
+    const alt = isUrl ? 'alt' : sel || 'alt', url = isUrl ? sel : 'https://';
+    ins('![' + alt + '](' + url + ')', s, ta.selectionEnd);
+    const at = isUrl ? s + 2 : s + alt.length + 4;
+    ta.setSelectionRange(at, at + (isUrl ? alt : url).length);
+  },
+  details: () => {
+    const head = '<details>\n<summary>', body = selected() || 'Content';
+    block(head + 'Title</summary>\n\n' + body + '\n\n</details>\n', [head.length, head.length + 5]);
+  },
+  fm: () => {
+    if (/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.test(ta.value)) { MD.toast(MD.t('f.fm.exists')); return; }
+    ins('---\ntoc: true\nlayout: wide\n---\n\n', 0, 0);
+    ta.setSelectionRange(19, 23);
+  }
 };
+function callout(kind) {
+  const body = selected() || 'Text';
+  const quoted = body.split('\n').map(l => '> ' + l).join('\n');
+  const head = '> [!' + kind.toUpperCase() + ']\n';
+  block(head + quoted + '\n', [head.length + 2, head.length + quoted.length]);
+}
+
+/* callout picker */
+const ALERTS = ['note', 'tip', 'important', 'warning', 'caution'];
+let pop = null, popFrom = null;
+function closePop(refocus) {
+  if (!pop) return;
+  pop.remove();
+  pop = null;
+  popFrom.setAttribute('aria-expanded', 'false');
+  if (refocus) popFrom.focus();
+}
+function openPop(anchor, byKeyboard) {
+  if (pop) { closePop(); return; }
+  popFrom = anchor;
+  pop = document.createElement('div');
+  pop.className = 'dx-menu fmt-pop';
+  pop.setAttribute('role', 'menu');
+  pop.setAttribute('aria-label', MD.t('f.alert'));
+  for (const kind of ALERTS) {
+    const b = document.createElement('button'), dot = document.createElement('i'), s = document.createElement('span');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    dot.className = 'fmt-dot fmt-dot-' + kind;
+    dot.setAttribute('aria-hidden', 'true');
+    s.textContent = MD.t('md.' + kind);
+    b.append(dot, s);
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => { closePop(); if (mdOn()) callout(kind); });
+    pop.append(b);
+  }
+  pop.addEventListener('keydown', e => {
+    const list = [...pop.children], i = list.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: list.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); list[(to + list.length) % list.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(true); }
+    else if (e.key === 'Tab') closePop();
+  });
+  document.body.append(pop);
+  anchor.setAttribute('aria-expanded', 'true');
+  const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  pop.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  if (byKeyboard) pop.firstChild.focus();
+}
+document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target) && !popFrom.contains(e.target)) closePop(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+addEventListener('resize', () => closePop());
 const fmt = $('#fmt');
 fmt.addEventListener('mousedown', e => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });
 fmt.addEventListener('click', e => {
   const b = e.target.closest('[data-fmt]');
-  if (b && mdOn()) FMT[b.dataset.fmt]();
+  if (!b || !mdOn()) return;
+  if (b.dataset.fmt === 'alert') openPop(b, e.detail === 0);
+  else FMT[b.dataset.fmt]();
 });
+fmt.addEventListener('scroll', () => closePop());
 ta.addEventListener('keydown', e => {
   if (!mdOn() || e.isComposing) return;
   const m = e.ctrlKey || e.metaKey;
@@ -338,8 +419,11 @@ function commands() {
   add('file-text', t('w.terms'), () => { location.href = '/terms'; });
   if (mdOn() && app.dataset.mode !== 'preview') {
     [['bold', 'bold', 'Ctrl+B'], ['italic', 'italic', 'Ctrl+I'], ['strike', 'strikethrough'], ['code', 'code'], ['heading', 'heading'], ['quote', 'quote'],
-     ['ul', 'list'], ['ol', 'list-ordered'], ['task', 'list-checks'], ['link', 'link'], ['table', 'table'], ['block', 'file-code'], ['hr', 'minus']]
+     ['ul', 'list'], ['ol', 'list-ordered'], ['task', 'list-checks'], ['link', 'link'], ['table', 'table'], ['block', 'file-code'], ['hr', 'minus'],
+     ['mark', 'highlighter'], ['sup', 'superscript'], ['sub', 'subscript'], ['kbd', 'keyboard'], ['math', 'sigma'], ['mathblock', 'square-sigma'],
+     ['mermaid', 'workflow'], ['image', 'image'], ['details', 'list-collapse'], ['fm', 'settings-2']]
       .forEach(([k, icon, key]) => add(icon, t('f.' + k), FMT[k], key));
+    ALERTS.forEach(k => add('message-square-warning', t('f.alert') + ': ' + t('md.' + k), () => callout(k)));
   }
   return c;
 }
