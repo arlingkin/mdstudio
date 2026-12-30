@@ -269,6 +269,8 @@ const T = {
   'dx.pub.folder': { en: 'Anyone with the link will be able to view folder "{n}" and everything in it. Continue?', id: 'Siapa saja yang punya link bisa melihat folder "{n}" beserta seluruh isinya. Lanjutkan?' },
   'dx.pub.done': { en: '{n} is public, link copied', id: '{n} kini publik, link disalin' },
   'dx.unpub.done': { en: 'Public access to {n} removed', id: 'Akses publik {n} dicabut' },
+  'n.file': { en: '{n} file', id: '{n} file' },
+  'n.files': { en: '{n} files', id: '{n} file' },
   'dx.link.fail': { en: 'Could not copy the link', id: 'Link tidak bisa disalin' },
   'dx.rename': { en: 'Rename', id: 'Ubah nama' },
   'dx.move': { en: 'Move to…', id: 'Pindahkan ke…' },

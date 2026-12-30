@@ -256,6 +256,7 @@ function paint() {
     more.addEventListener('click', e => { e.stopPropagation(); showMenu(more, x); });
     li.addEventListener('contextmenu', e => { e.preventDefault(); showMenu(more, x, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined); });
     li.append(main);
+    if (x.folder) { main.querySelector('.dx-name').after(el('small', 'dir-count')); fillCount(li, x.id); }
     if (!picking) li.append(more);
     ul.append(li);
   }
@@ -278,6 +279,36 @@ function paint() {
   }
 }
 let loadSeq = 0;
+const counts = new Map();
+// Direct files per folder; a count cut off by the page limit shows as "99+".
+async function countFiles(ids) {
+  const n = new Map();
+  for (let i = 0; i < ids.length; i += 40) {
+    const batch = ids.slice(i, i + 40), q = `(${batch.map(id => `'${id}' in parents`).join(' or ')}) and trashed=false and mimeType!='application/vnd.google-apps.folder'`;
+    let page = '', left = 5;
+    do {
+      const p = new URLSearchParams({ q, pageSize: 1000, pageToken: page, fields: 'nextPageToken,files(parents)' });
+      const j = await (await D.dapi(`${D.G}/files?${p}`)).json();
+      for (const f of j.files || []) for (const id of f.parents || []) n.set(id, (n.get(id) || 0) + 1);
+      page = j.nextPageToken || '';
+    } while (page && --left);
+    if (page) batch.forEach(id => n.set(id, 100));
+  }
+  return n;
+}
+// Counts arrive after the list is drawn; a failure just leaves folders unlabelled.
+async function showCounts(list) {
+  const ids = list.filter(x => x.folder).map(x => x.id);
+  try {
+    const n = await countFiles(ids);
+    ids.forEach(id => counts.set(id, n.get(id) || 0));
+    ids.forEach(id => fillCount(box.querySelector(`.dx-row.dir[data-id="${CSS.escape(id)}"]`), id));
+  } catch {}
+}
+function fillCount(row, id) {
+  const el = row?.querySelector('.dir-count'), n = counts.get(id);
+  if (el) el.textContent = n ? t(n === 1 ? 'n.file' : 'n.files', { n: n > 99 ? '99+' : n }) : '';
+}
 // Spinner on the folder row being opened; no id clears it.
 function markLoading(id) {
   box.querySelectorAll('.dx-row.loading').forEach(r => r.classList.remove('loading'));
@@ -304,6 +335,7 @@ async function load(st = stack, silent) {
   stack = st;
   items = list;
   paint();
+  showCounts(list);
 }
 function fold(on) {
   folded = on;

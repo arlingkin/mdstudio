@@ -41,6 +41,7 @@ const icon = n => {
 // [icon, colour class] by mime type or extension.
 const kind = x => x.mimeType === FOLDER ? ['folder', 'k-dir'] : /^image\//.test(x.mimeType) ? ['image', 'k-img']
   : /\.(md|markdown|mdx|txt)$/i.test(x.name) ? ['file-text', 'k-txt'] : /\.(js|ts|py|html|css|json|sh|yml)$/i.test(x.name) ? ['file-code', 'k-code'] : ['files', 'k-etc'];
+const fileCount = n => n ? `${n > 99 ? '99+' : n} ${EN && n > 1 ? 'files' : 'file'}` : '';
 const size = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; n = +n || 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; };
 
 async function list(q) {
@@ -51,6 +52,22 @@ async function list(q) {
     out.push(...j.files); page = j.nextPageToken || '';
   } while (page && out.length < 2000);
   return out;
+}
+// Direct files per folder; a count cut off by the page limit shows as "99+".
+async function countFiles(ids) {
+  const n = new Map();
+  for (let i = 0; i < ids.length; i += 40) {
+    const batch = ids.slice(i, i + 40), q = `(${batch.map(id => `'${id}' in parents`).join(' or ')}) and trashed=false and mimeType!='application/vnd.google-apps.folder'`;
+    let page = '', left = 5;
+    do {
+      const p = new URLSearchParams({ q, pageSize: 1000, pageToken: page, fields: 'nextPageToken,files(parents)' });
+      const j = await (await api(`${G}/files?${p}`)).json();
+      for (const f of j.files || []) for (const id of f.parents || []) n.set(id, (n.get(id) || 0) + 1);
+      page = j.nextPageToken || '';
+    } while (page && --left);
+    if (page) batch.forEach(id => n.set(id, 100));
+  }
+  return n;
 }
 const inside = id => `'${id}' in parents and trashed=false`;
 // authuser makes Google open the same account that is signed in here.
@@ -75,6 +92,11 @@ async function load() {
     if (n !== seq) return;
     items = r; note(r.length ? '' : t('empty')); draw();
     animate();
+    if (view === 'drive') countFiles(r.filter(x => x.mimeType === FOLDER).map(x => x.id)).then(c => {
+      if (n !== seq) return;
+      r.forEach(x => { x.count = c.get(x.id); });
+      $('#list').classList.remove('enter'); draw();
+    }).catch(() => {});
   } catch (e) { if (n === seq) fail(e); }
 }
 const busy = on => document.body.classList.toggle('busy', on);
@@ -105,7 +127,7 @@ function draw() {
     const dir = x.mimeType === FOLDER, li = el('li', '', (dir ? 'dir' : 'doc') + (sel.has(x.id) ? ' sel' : '')), c = el('input'), b = el('button', '', 'name');
     const [name, color] = kind(x), tile = el('i', '', 'tile ' + color), meta = el('span', '', 'meta');
     tile.append(icon(name));
-    meta.append(el('b', x.name), el('small', [dir ? '' : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
+    meta.append(el('b', x.name), el('small', [dir ? fileCount(x.count) : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
     b.append(tile, meta); b.title = x.name;
     c.type = 'checkbox'; c.checked = sel.has(x.id); c.ariaLabel = x.name;
     c.onchange = () => { $('#list').classList.remove('enter'); c.checked ? sel.add(x.id) : sel.delete(x.id); draw(); };

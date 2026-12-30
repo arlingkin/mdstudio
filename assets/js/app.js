@@ -808,7 +808,10 @@ function renderTree() {
         rm.title = rm.ariaLabel = t('rm.title') + ': ' + k;
         rm.innerHTML = RM_IC;
         if (selMode) { const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'pk'; c.dataset.prefix = np; c.ariaLabel = k; s.append(c); }
-        s.append(lb, rm);
+        s.append(lb);
+        const nf = Object.values(v).filter(x => typeof x === 'string').length;
+        if (nf) { const c = document.createElement('small'); c.className = 'dir-count'; c.textContent = t(nf === 1 ? 'n.file' : 'n.files', { n: nf > 99 ? '99+' : nf }); s.append(c); }
+        s.append(rm);
         d.append(s, build(v, np));
         li.append(d);
       }
