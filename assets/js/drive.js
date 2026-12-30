@@ -9,7 +9,7 @@ const T = {
   all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'],
   rename:['Ubah nama','Rename'], move:['Pindah','Move'], del:['Ke sampah','Trash'], restore:['Pulihkan','Restore'], purge:['Hapus permanen','Delete forever'], search:['Cari di folder ini','Search this folder'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], free:[' tersedia dari ',' free of '], unlimited:['Tanpa batas','Unlimited'],
-  folders:['Folder','Folders'], files:['Berkas','Files'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
+  folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
 };
 const t = k => T[k][EN ? 1 : 0];
 const root = () => ({ id: 'root', name: t('mine') });
@@ -63,14 +63,14 @@ async function load() {
   const n = ++seq;
   sel.clear(); items = []; draw(); note('');
   $('#list').replaceChildren(...Array.from({ length: 6 }, () => el('li', '', 'skel')));
-  $('#list').classList.add('enter');
   try {
     const r = view === 'trash' ? (await list('trashed=true')).filter(x => x.explicitlyTrashed) : await list(inside(stack.at(-1).id));
     if (n !== seq) return;
     items = r; note(r.length ? '' : t('empty')); draw();
-    setTimeout(() => $('#list').classList.remove('enter'), 600);
+    animate();
   } catch (e) { if (n === seq) fail(e); }
 }
+const busy = on => document.body.classList.toggle('busy', on);
 const refresh = () => Promise.all([load(), quota().catch(fail)]);
 function crumbs(box, st, go) {
   box.replaceChildren(...st.map((s, i) => { const b = el('button', (i ? '/ ' : '') + s.name); b.onclick = () => go(st.slice(0, i + 1)); if (box.id === 'crumbs') dropOn(b, s.id); return b; }));
@@ -85,6 +85,12 @@ const shown = () => {
   return items.filter(x => x.name.toLowerCase().includes(q)).sort((a, b) =>
     (b.mimeType === FOLDER) - (a.mimeType === FOLDER) || (by === 'date' ? b.modifiedTime.localeCompare(a.modifiedTime) : by === 'size' ? (b.size || 0) - (a.size || 0) : a.name.localeCompare(b.name)));
 };
+let enterTimer;
+function animate() {
+  const l = $('#list');
+  l.classList.remove('enter'); void l.offsetWidth; l.classList.add('enter');
+  clearTimeout(enterTimer); enterTimer = setTimeout(() => l.classList.remove('enter'), 600);
+}
 function draw() {
   crumbs($('#crumbs'), view === 'trash' ? [{ name: t('trash') }] : stack, s => { if (view === 'drive') { stack = s; load(); } });
   $('#up').hidden = $('#mkdir').hidden = view === 'trash';
@@ -95,7 +101,7 @@ function draw() {
     meta.append(el('b', x.name), el('small', [dir ? '' : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
     b.append(tile, meta); b.title = x.name;
     c.type = 'checkbox'; c.checked = sel.has(x.id); c.ariaLabel = x.name;
-    c.onchange = () => { c.checked ? sel.add(x.id) : sel.delete(x.id); draw(); };
+    c.onchange = () => { $('#list').classList.remove('enter'); c.checked ? sel.add(x.id) : sel.delete(x.id); draw(); };
     b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, x]; load(); } else window.open(x.webViewLink, '_blank', 'noopener'); };
     li.append(b, c);
     if (view === 'drive') {
@@ -108,6 +114,12 @@ function draw() {
   };
   const all = shown(), group = (key, rows) => rows.length ? [el('li', `${t(key)} (${rows.length})`, 'head'), ...rows.map(card)] : [];
   $('#list').replaceChildren(...group('folders', all.filter(x => x.mimeType === FOLDER)), ...group('files', all.filter(x => x.mimeType !== FOLDER)));
+  const every = all.length > 0 && all.every(x => sel.has(x.id)), btn = $('#all');
+  btn.disabled = !all.length;
+  if (btn.getAttribute('aria-pressed') !== String(every)) {
+    btn.setAttribute('aria-pressed', every);
+    btn.replaceChildren(icon(every ? 'check' : 'square-check'), el('span', t(every ? 'none' : 'all')));
+  }
   bar();
 }
 function bar() {
@@ -120,10 +132,12 @@ function bar() {
     : [...(n === 1 ? [act('rename', rename)] : []), act('move', openMove), act('del', () => confirm(t('askdel').replace('{n}', n)) && each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: true }))))]));
 }
 async function each(fn, ids = [...sel]) {
+  busy(true);
   note(t('loading'));
   let err;
   for (const id of ids) try { await fn(id); } catch (e) { err = e; }
   await refresh();
+  busy(false);
   if (err) fail(err);
 }
 function rename() {
@@ -153,6 +167,7 @@ async function upload(files) {
   if (view !== 'drive') return;
   const parent = stack.at(-1).id;
   let err;
+  busy(true);
   for (const f of files) try {
     note(t('uploading') + f.name);
     const r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', json('POST', { name: f.name, parents: [parent] }));
@@ -160,6 +175,7 @@ async function upload(files) {
     if (!put.ok) throw new Error('Drive ' + put.status);
   } catch (e) { err = e; }
   await refresh();
+  busy(false);
   if (err) fail(err);
 }
 
@@ -168,17 +184,37 @@ document.documentElement.dataset.accent = ls('accent', 'lime');
 document.documentElement.lang = EN ? 'en' : 'id';
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
 $('#q').placeholder = t('search');
-const setLayout = v => { $('#list').dataset.layout = v; try { localStorage.setItem('mdstudio-drive-layout', v); } catch {} };
+const setLayout = v => { $('#list').dataset.layout = v; $('#layout').replaceChildren(icon(v === 'grid' ? 'list' : 'layout-grid')); try { localStorage.setItem('mdstudio-drive-layout', v); } catch {} };
 setLayout(ls('drive-layout', 'grid'));
-$('#layout').onclick = () => setLayout($('#list').dataset.layout === 'grid' ? 'list' : 'grid');
-$('#q').oninput = $('#sort').onchange = draw;
+$('#layout').onclick = () => { setLayout($('#list').dataset.layout === 'grid' ? 'list' : 'grid'); animate(); };
+$('#q').oninput = draw;
+$('#sort').onchange = () => { draw(); animate(); };
 $('#login').onclick = () => location.assign('/api/auth/login');
 $('#all').onclick = () => { const s = shown(); sel = new Set(sel.size === s.length ? [] : s.map(x => x.id)); draw(); };
-document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => {
-  view = b.dataset.view; stack = [root()];
-  document.querySelectorAll('[data-view]').forEach(o => o.setAttribute('aria-pressed', o === b));
+const views = $('.views'), glide = $('.glide');
+function setView(v) {
+  views.dataset.at = v;
+  if (v === view) return;
+  view = v; stack = [root()];
+  document.querySelectorAll('[data-view]').forEach(o => o.setAttribute('aria-pressed', o.dataset.view === v));
   load();
-}; });
+}
+document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => setView(b.dataset.view); });
+// Swipe: the glass pill follows the finger, then snaps to the nearer side.
+let from = null, dragged = false;
+views.onpointerdown = e => { from = e.clientX; dragged = false; };
+views.onpointermove = e => {
+  if (from === null) return;
+  const dx = e.clientX - from, w = glide.offsetWidth;
+  if (!dragged && Math.abs(dx) < 6) return;
+  if (!dragged) { dragged = true; views.setPointerCapture(e.pointerId); views.classList.add('dragging'); }
+  const base = view === 'trash' ? w : 0;
+  glide.style.translate = Math.min(w, Math.max(0, base + dx)) - base + 'px';
+};
+views.onpointerup = views.onpointercancel = e => {
+  if (dragged && e.type === 'pointerup') { const r = views.getBoundingClientRect(); setView(e.clientX > r.left + r.width / 2 ? 'trash' : 'drive'); }
+  from = null; views.classList.remove('dragging'); glide.style.translate = '';
+};
 $('#mkdir').onclick = () => {
   const name = (prompt(t('name')) || '').trim();
   if (name) each(() => api(G + '/files', json('POST', { name, mimeType: FOLDER, parents: [stack.at(-1).id] })), [0]);
