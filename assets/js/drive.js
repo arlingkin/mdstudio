@@ -53,8 +53,15 @@ async function list(q) {
   return out;
 }
 const inside = id => `'${id}' in parents and trashed=false`;
+// authuser makes Google open the same account that is signed in here.
+function showAccount(email) {
+  $('#email').textContent = email || '';
+  if (email) $('#gdrive').href = 'https://drive.google.com/drive/my-drive?' + new URLSearchParams({ authuser: email });
+}
 async function quota() {
-  const q = (await (await api(G + '/about?fields=storageQuota')).json()).storageQuota;
+  const a = (await (await api(G + '/about?fields=user(emailAddress),storageQuota')).json());
+  showAccount(a.user?.emailAddress);
+  const q = a.storageQuota;
   $('#used').textContent = size(q.usage) + t('used');
   $('#meter').value = q.limit ? q.usage / q.limit : 0;
   $('#quota').textContent = (q.limit ? size(Math.max(0, q.limit - q.usage)) + t('free') + size(q.limit) : t('unlimited')) + ` · ${t('trash')} ${size(q.usageInDriveTrash)}`;
@@ -179,8 +186,10 @@ async function upload(files) {
   if (err) fail(err);
 }
 
-document.documentElement.dataset.theme = ls('theme', 'dark');
-document.documentElement.dataset.accent = ls('accent', 'lime');
+const syncTheme = () => { document.documentElement.dataset.theme = ls('theme', 'dark'); document.documentElement.dataset.accent = ls('accent', 'lime'); };
+syncTheme();
+addEventListener('storage', syncTheme);
+addEventListener('pageshow', syncTheme);
 document.documentElement.lang = EN ? 'en' : 'id';
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
 $('#q').placeholder = t('search');
