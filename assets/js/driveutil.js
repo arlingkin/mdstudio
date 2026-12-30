@@ -271,20 +271,26 @@ function paint() {
   }
 }
 let loadSeq = 0;
+// Spinner on the folder row being opened; no id clears it.
+function markLoading(id) {
+  box.querySelectorAll('.dx-row.loading').forEach(r => r.classList.remove('loading'));
+  if (id) box.querySelector(`.dx-row.dir[data-id="${CSS.escape(id)}"]`)?.classList.add('loading');
+}
 async function load(st = stack, silent) {
   if (silent && (menuEl || document.querySelector('.dx-dlg'))) { stale = true; return; }
   const n = ++loadSeq;
-  if (!silent) box.setAttribute('aria-busy', 'true');
+  if (!silent) { box.setAttribute('aria-busy', 'true'); markLoading(st[st.length - 1].id); }
   let list;
   try {
     if (silent) await D.driveToken(true);
     list = await listAt(st);
   } catch (e) {
-    if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); if (silent && e.message === 'login') M.driveUI.reset(); else if (silent) stale = true; else toast(M.errMsg(e)); }
+    if (n === loadSeq) { box.setAttribute('aria-busy', 'false'); markLoading(); if (silent && e.message === 'login') M.driveUI.reset(); else if (silent) stale = true; else toast(M.errMsg(e)); }
     return;
   }
   if (n !== loadSeq) return;
   box.setAttribute('aria-busy', 'false');
+  markLoading();
   stale = false;
   lastAt = Date.now();
   if (st[st.length - 1].id !== here().id) picked.clear();
@@ -315,7 +321,7 @@ function pick(o) {
   return new Promise(res => {
     const dlg = el('dialog', 'dx-dlg'), h = el('h3', '', o.title), body = el('div', 'dx-body'), foot = el('div', 'dx-foot');
     const nb = btn('btn grow'), cb = btn('btn'), ok = btn('btn primary');
-    let st = stack.slice(), list = [], n = 0, done = false, made = false;
+    let st = stack.slice(), list = [], n = 0, done = false, made = false, dirIdsShown = [];
     h.id = 'dx-t';
     dlg.setAttribute('aria-labelledby', 'dx-t');
     nb.append(ic('folder-plus'), el('span', '', t('dx.newfolder')));
@@ -334,11 +340,13 @@ function pick(o) {
         ul.append(li);
       }
       if (!dirs.length) ul.append(el('li', 'dx-empty', t('dx.nofolders')));
+      dirIdsShown = dirs.map(x => x.id);
       body.replaceChildren(crumbs(st, go), ul);
     };
     async function go(next) {
       const k = ++n;
       body.setAttribute('aria-busy', 'true');
+      body.querySelectorAll('.dx-row').forEach((r, i) => r.classList.toggle('loading', dirIdsShown[i] === next[next.length - 1].id));
       try {
         const l = await listAt(next);
         if (k !== n || done) return;
