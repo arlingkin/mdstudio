@@ -535,6 +535,8 @@ a.img-miss { color: var(--link); text-decoration: none; }
 .dx-menu { position: fixed; z-index: 30; min-width: 190px; max-width: 92vw; padding: .25rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .dx-menu button { display: flex; align-items: center; gap: .55rem; width: 100%; background: none; border: 0; border-radius: 5px; padding: .35rem .55rem; color: var(--ink); font: 13px var(--font-mono); text-align: left; cursor: pointer; }
 .dx-menu button:hover, .dx-menu button:focus-visible { background: var(--line-soft); }
+#dx-page { display: none; margin-left: auto; margin-right: .5rem; }
+#dwrap.fold:not(.out) #dx-page { display: inline-flex; }
 .dx-menu .lk { position: relative; display: inline-flex; }
 .dx-menu .lkb { position: absolute; top: -7px; right: -5px; width: 9px; height: 9px; color: var(--link); }
 .dx-menu .danger { color: var(--orange); }

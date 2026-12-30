@@ -9,7 +9,7 @@ const T = {
   all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'],
   rename:['Ubah nama','Rename'], move:['Pindah','Move'], del:['Ke sampah','Trash'], restore:['Pulihkan','Restore'], purge:['Hapus permanen','Delete forever'], search:['Cari di folder ini','Search this folder'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], free:[' tersedia dari ',' free of '], unlimited:['Tanpa batas','Unlimited'],
-  askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
+  folders:['Folder','Folders'], files:['Berkas','Files'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
 };
 const t = k => T[k][EN ? 1 : 0];
 const root = () => ({ id: 'root', name: t('mine') });
@@ -33,6 +33,14 @@ const json = (method, body) => ({ method, headers: { 'Content-Type': 'applicatio
 const note = s => { $('#note').textContent = s; };
 const fail = e => note(t('fail') + e.message);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const icon = n => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use');
+  s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '/assets/icons/sprite.svg#' + n);
+  s.append(u); return s;
+};
+// [icon, colour class] by mime type or extension.
+const kind = x => x.mimeType === FOLDER ? ['folder', 'k-dir'] : /^image\//.test(x.mimeType) ? ['image', 'k-img']
+  : /\.(md|markdown|mdx|txt)$/i.test(x.name) ? ['file-text', 'k-txt'] : /\.(js|ts|py|html|css|json|sh|yml)$/i.test(x.name) ? ['file-code', 'k-code'] : ['files', 'k-etc'];
 const size = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; n = +n || 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; };
 
 async function list(q) {
@@ -53,11 +61,14 @@ async function quota() {
 }
 async function load() {
   const n = ++seq;
-  sel.clear(); items = []; draw(); note(t('loading'));
+  sel.clear(); items = []; draw(); note('');
+  $('#list').replaceChildren(...Array.from({ length: 6 }, () => el('li', '', 'skel')));
+  $('#list').classList.add('enter');
   try {
     const r = view === 'trash' ? (await list('trashed=true')).filter(x => x.explicitlyTrashed) : await list(inside(stack.at(-1).id));
     if (n !== seq) return;
     items = r; note(r.length ? '' : t('empty')); draw();
+    setTimeout(() => $('#list').classList.remove('enter'), 600);
   } catch (e) { if (n === seq) fail(e); }
 }
 const refresh = () => Promise.all([load(), quota().catch(fail)]);
@@ -77,24 +88,31 @@ const shown = () => {
 function draw() {
   crumbs($('#crumbs'), view === 'trash' ? [{ name: t('trash') }] : stack, s => { if (view === 'drive') { stack = s; load(); } });
   $('#up').hidden = $('#mkdir').hidden = view === 'trash';
-  $('#list').replaceChildren(...shown().map(x => {
-    const dir = x.mimeType === FOLDER, li = el('li', '', sel.has(x.id) ? 'sel' : ''), c = el('input'), b = el('button', (dir ? '📁 ' : '📄 ') + x.name, 'name');
+  const card = x => {
+    const dir = x.mimeType === FOLDER, li = el('li', '', (dir ? 'dir' : 'doc') + (sel.has(x.id) ? ' sel' : '')), c = el('input'), b = el('button', '', 'name');
+    const [name, color] = kind(x), tile = el('i', '', 'tile ' + color), meta = el('span', '', 'meta');
+    tile.append(icon(name));
+    meta.append(el('b', x.name), el('small', [dir ? '' : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
+    b.append(tile, meta); b.title = x.name;
     c.type = 'checkbox'; c.checked = sel.has(x.id); c.ariaLabel = x.name;
     c.onchange = () => { c.checked ? sel.add(x.id) : sel.delete(x.id); draw(); };
     b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, x]; load(); } else window.open(x.webViewLink, '_blank', 'noopener'); };
-    li.append(c, b, el('small', dir ? '' : size(x.size)));
+    li.append(b, c);
     if (view === 'drive') {
       li.draggable = true;
-      li.ondragstart = e => { moving = sel.has(x.id) ? [...sel] : [x.id]; e.dataTransfer.setData('text/plain', x.name); };
-      li.ondragend = () => { moving = []; };
+      li.ondragstart = e => { moving = sel.has(x.id) ? [...sel] : [x.id]; e.dataTransfer.setData('text/plain', x.name); li.classList.add('drag'); };
+      li.ondragend = () => { moving = []; li.classList.remove('drag'); };
       if (dir) dropOn(li, x.id);
     }
     return li;
-  }));
+  };
+  const all = shown(), group = (key, rows) => rows.length ? [el('li', `${t(key)} (${rows.length})`, 'head'), ...rows.map(card)] : [];
+  $('#list').replaceChildren(...group('folders', all.filter(x => x.mimeType === FOLDER)), ...group('files', all.filter(x => x.mimeType !== FOLDER)));
   bar();
 }
 function bar() {
-  const act = (k, fn) => { const b = el('button', t(k), 'btn'); b.onclick = fn; return b; };
+  const ICONS = { rename: 'pencil', move: 'folder-input', del: 'trash-2', restore: 'refresh-cw', purge: 'trash-2' };
+  const act = (k, fn) => { const b = el('button', '', 'btn ' + k); b.append(icon(ICONS[k]), el('span', t(k))); b.title = b.ariaLabel = t(k); b.onclick = fn; return b; };
   const n = sel.size;
   $('#bar').hidden = !n;
   $('#bar').replaceChildren(el('b', String(n), 'btn'), ...(view === 'trash'
@@ -150,6 +168,9 @@ document.documentElement.dataset.accent = ls('accent', 'lime');
 document.documentElement.lang = EN ? 'en' : 'id';
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
 $('#q').placeholder = t('search');
+const setLayout = v => { $('#list').dataset.layout = v; try { localStorage.setItem('mdstudio-drive-layout', v); } catch {} };
+setLayout(ls('drive-layout', 'grid'));
+$('#layout').onclick = () => setLayout($('#list').dataset.layout === 'grid' ? 'list' : 'grid');
 $('#q').oninput = $('#sort').onchange = draw;
 $('#login').onclick = () => location.assign('/api/auth/login');
 $('#all').onclick = () => { const s = shown(); sel = new Set(sel.size === s.length ? [] : s.map(x => x.id)); draw(); };
