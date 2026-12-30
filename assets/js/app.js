@@ -121,7 +121,7 @@ const LocalSource = {
 };
 
 const G = 'https://www.googleapis.com/drive/v3', GU = 'https://www.googleapis.com/upload/drive/v3';
-const GF = 'id,name,modifiedTime,version,mimeType,size,md5Checksum,webViewLink';
+const GF = 'id,name,modifiedTime,version,mimeType,size,md5Checksum,webViewLink,permissionIds';
 const FOLDER = 'application/vnd.google-apps.folder';
 let tok = null;
 const dirIds = new Map([['drive', 'root']]);

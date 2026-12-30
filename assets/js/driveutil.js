@@ -90,6 +90,8 @@ function showMenu(anchor, x, at) {
   if (x.folder) add('folder-open', 'dx.open', () => load(stack.concat({ id: x.id, name: x.name })));
   else if (openable(x)) add('file-text', 'dx.openf', () => openFile(x));
   if (!x.folder) add('link', 'dx.link', () => copyLink(x));
+  if (isPublic(x)) add('lock', 'dx.unpub', () => unpublish(x));
+  else add('globe', 'dx.pub', () => publish(x));
   add('pencil', 'dx.rename', () => rename(x));
   add('arrow-right', 'dx.move', () => move(x));
   if (x.folder && cf) add('save', 'dx.here.menu', () => saveCopy(cf, { id: x.id, path: x.path, name: x.name }));
@@ -398,11 +400,29 @@ async function newFolder() {
     toast(t('dx.created', { n: name }));
   } catch (e) { toast(M.errMsg(e)); }
 }
+// Drive's fixed permission id for "anyone with the link".
+const ANYONE = 'anyoneWithLink';
+const isPublic = x => !!x.permissionIds?.includes(ANYONE);
+async function publish(x) {
+  if (!confirm(t(x.folder ? 'dx.pub.folder' : 'dx.pub.file', { n: x.name }))) return;
+  try {
+    await D.dapi(`${D.G}/files/${enc(x.id)}/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'anyone', role: 'reader' }) });
+    x.permissionIds = [...(x.permissionIds || []), ANYONE];
+    await copyLink(x, 'dx.pub.done');
+  } catch (e) { toast(M.errMsg(e)); }
+}
+async function unpublish(x) {
+  try {
+    await D.dapi(`${D.G}/files/${enc(x.id)}/permissions/${ANYONE}`, { method: 'DELETE' });
+    x.permissionIds = x.permissionIds.filter(id => id !== ANYONE);
+    toast(t('dx.unpub.done', { n: x.name }));
+  } catch (e) { toast(M.errMsg(e)); }
+}
 // Copies the link only; sharing permissions stay as they are. The link comes with the listing, so the
 // clipboard write still happens inside the click (Safari rejects it after a network round trip).
-async function copyLink(x) {
-  const url = x.webViewLink || `https://drive.google.com/file/d/${enc(x.id)}/view`;
-  toast(await M.clip(url) ? t('dx.link.done', { n: x.name }) : t('dx.link.fail'));
+async function copyLink(x, done = 'dx.link.done') {
+  const url = x.webViewLink || (x.folder ? `https://drive.google.com/drive/folders/${enc(x.id)}` : `https://drive.google.com/file/d/${enc(x.id)}/view`);
+  toast(await M.clip(url) ? t(done, { n: x.name }) : t('dx.link.fail'));
 }
 async function rename(x) {
   const v = prompt(t('dx.rename.p'), x.name), n = v === null ? '' : v.trim();
