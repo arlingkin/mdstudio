@@ -86,10 +86,15 @@ function showMenu(anchor, x, at) {
     b.append(ic(icon), el('span', '', t(key)));
     b.addEventListener('click', () => { closeMenu(); fn(); });
     m.append(b);
+    return b;
   };
   if (x.folder) add('folder-open', 'dx.open', () => load(stack.concat({ id: x.id, name: x.name })));
   else if (openable(x)) add('file-text', 'dx.openf', () => openFile(x));
-  if (!x.folder) add('link', 'dx.link', () => copyLink(x));
+  const lk = el('span', 'lk'), badge = ic(isPublic(x) ? 'lock-open' : 'lock');
+  badge.classList.add('lkb');
+  const link = add('link', 'dx.link', () => copyLink(x));
+  lk.append(link.firstChild, badge);
+  link.prepend(lk);
   if (isPublic(x)) add('lock', 'dx.unpub', () => unpublish(x));
   else add('globe', 'dx.pub', () => publish(x));
   add('pencil', 'dx.rename', () => rename(x));

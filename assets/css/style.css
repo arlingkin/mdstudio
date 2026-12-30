@@ -101,8 +101,10 @@ button { font: inherit; color: inherit; }
 .ta { background: transparent; color: var(--ink); caret-color: var(--ink); resize: none; outline: none; }
 .app[data-kind="code"] .ta { color: transparent; }
 .app[data-kind="md"] .hl, .app[data-kind="none"] .hl { display: none; }
-.app[data-plain] .ta { color: var(--ink); }
-.app[data-plain] .hl { display: none; }
+.app[data-plain] .fmt { display: none !important; }
+.plines { margin: 0; padding: 0; list-style: none; counter-reset: ln; font: 13px/1.7 var(--font-mono); }
+.plines li { display: flex; gap: .9rem; counter-increment: ln; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--line-soft); }
+.plines li::before { content: counter(ln); flex: none; width: 3.5ch; text-align: right; color: var(--faint); user-select: none; }
 .preview { overflow: auto; background: var(--paper); color: var(--ink); padding: 1.5rem; }
 .app[data-kind="code"] .preview, .app[data-kind="none"] .panes, .app[data-kind="code"] #modes { display: none; }
 .app[data-kind="code"] .editor { border-right: 0; }
@@ -533,6 +535,8 @@ a.img-miss { color: var(--link); text-decoration: none; }
 .dx-menu { position: fixed; z-index: 30; min-width: 190px; max-width: 92vw; padding: .25rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .dx-menu button { display: flex; align-items: center; gap: .55rem; width: 100%; background: none; border: 0; border-radius: 5px; padding: .35rem .55rem; color: var(--ink); font: 13px var(--font-mono); text-align: left; cursor: pointer; }
 .dx-menu button:hover, .dx-menu button:focus-visible { background: var(--line-soft); }
+.dx-menu .lk { position: relative; display: inline-flex; }
+.dx-menu .lkb { position: absolute; top: -7px; right: -5px; width: 9px; height: 9px; color: var(--link); }
 .dx-menu .danger { color: var(--orange); }
 .dx-menu hr { margin: .2rem 0; border: 0; border-top: 1px solid var(--line-soft); }
 .dx-dlg { width: min(92vw, 420px); max-height: 80dvh; padding: 0; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-card); }

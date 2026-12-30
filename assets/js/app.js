@@ -700,10 +700,20 @@ function renderCode(src, path) {
   hlc.innerHTML = hlCode(src, l) + '\n';
   wrap.className = 'codewrap pv-' + theme;
 }
+// Numbered lines; capped so very large files stay responsive.
+function renderLines(src) {
+  const ol = document.createElement('ol'), all = src.split(/\r?\n/);
+  ol.className = 'plines';
+  const bad = src.includes('\uFFFD') || src.includes('\0');
+  for (const line of bad ? ['Bukan teks UTF-8 / not UTF-8 text'] : all.slice(0, 5000)) ol.appendChild(document.createElement('li')).textContent = line;
+  if (!bad && all.length > 5000) ol.appendChild(document.createElement('li')).textContent = '…';
+  doc.replaceChildren(ol);
+}
 function render() {
   const f = cur();
   if (!f) return;
-  if (isMd(f.path)) { wrap.className = 'codewrap pv-' + theme; renderMd(f.content); } else renderCode(f.content, f.path);
+  if (isPlain(f.path) && !isMd(f.path)) { wrap.className = 'codewrap pv-' + theme; renderLines(f.content); }
+  else if (isMd(f.path)) { wrap.className = 'codewrap pv-' + theme; renderMd(f.content); } else renderCode(f.content, f.path);
 }
 
 function renderTabs() {
@@ -846,7 +856,7 @@ function loadEditor() {
   ta.wrap = md || plain ? 'soft' : 'off';
   app.toggleAttribute('data-plain', plain);
   ta.value = f.content;
-  app.dataset.kind = md ? 'md' : 'code';
+  app.dataset.kind = md || plain ? 'md' : 'code';
   render();
   syncState();
 }

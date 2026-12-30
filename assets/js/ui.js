@@ -11,7 +11,7 @@ const { $, $$, LS } = window.MD || {
 const app = $('#app'), ta = $('#ta'), pv = $('#pv'), panes = $('.panes'), body = document.body;
 const mq = matchMedia('(max-width: 800px)');
 const t = (k, v) => window.MD ? MD.t(k, v) : k;
-const mdOn = () => app.dataset.kind === 'md' && !ta.readOnly && !ta.disabled;
+const mdOn = () => app.dataset.kind === 'md' && !app.hasAttribute('data-plain') && !ta.readOnly && !ta.disabled;
 
 /* tooltips for labelled buttons */
 function titles() {
