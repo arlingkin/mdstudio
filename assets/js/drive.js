@@ -8,7 +8,7 @@ const T = {
   mine:['Drive saya','My Drive'], trash:['Sampah','Trash'], upload:['Unggah','Upload'], newfolder:['Folder baru','New folder'], byname:['Nama','Name'], bydate:['Terbaru','Newest'], bysize:['Ukuran','Size'],
   all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'],
   rename:['Ubah nama','Rename'], move:['Pindah','Move'], del:['Ke sampah','Trash'], restore:['Pulihkan','Restore'], purge:['Hapus permanen','Delete forever'], search:['Cari di folder ini','Search this folder'],
-  empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], free:[' tersedia dari ',' free of '], unlimited:['Tanpa batas','Unlimited'],
+  empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -96,10 +96,31 @@ function showAccount(email) {
 async function quota() {
   const a = (await (await api(G + '/about?fields=user(emailAddress),storageQuota')).json());
   showAccount(a.user?.emailAddress);
-  const q = a.storageQuota;
-  $('#used').textContent = size(q.usage) + t('used');
-  $('#meter').value = q.limit ? q.usage / q.limit : 0;
-  $('#quota').textContent = (q.limit ? size(Math.max(0, q.limit - q.usage)) + t('free') + size(q.limit) : t('unlimited')) + ` · ${t('trash')} ${size(q.usageInDriveTrash)}`;
+  const q = a.storageQuota, use = +q.usage || 0, drive = +q.usageInDrive || 0, bin = +q.usageInDriveTrash || 0, limit = +q.limit || 0;
+  // Drive's own figure includes the trash; the rest of the usage is Gmail and Photos.
+  const parts = [['p-drive', 'Drive', Math.max(0, drive - bin)], ['p-other', 'Gmail & Foto', Math.max(0, use - drive)], ['p-bin', t('trash'), bin]];
+  if (EN) parts[1][1] = 'Gmail & Photos';
+  $('#used').textContent = size(use) + t('used') + (limit ? ` · ${Math.round(use / limit * 100)}%` : '');
+  $('#quota').textContent = limit ? t('of') + size(limit) : t('unlimited');
+  $('#meter').replaceChildren(...parts.map(([cls, , v]) => { const s = el('span', '', cls); s.style.width = v / (limit || use || 1) * 100 + '%'; return s; }));
+  $('#stats').replaceChildren(...[...parts, ...(limit ? [['p-free', t('left'), Math.max(0, limit - use)]] : [])].map(([cls, label, v]) => {
+    const row = el('div', '', cls); row.append(el('dt', label), el('dd', size(v))); return row;
+  }));
+  biggest();
+}
+// The five largest owned files: what to delete first when space runs low. Loaded only while open.
+async function biggest() {
+  if (!$('#big').open) return;
+  const ul = $('#big ul');
+  try {
+    const p = new URLSearchParams({ q: `trashed=false and 'me' in owners and mimeType!='${FOLDER}'`, orderBy: 'quotaBytesUsed desc', pageSize: 5, fields: 'files(id,name,mimeType,quotaBytesUsed,webViewLink)' });
+    const { files } = await (await api(`${G}/files?${p}`)).json();
+    ul.replaceChildren(...(files.length ? files.map(x => {
+      const li = el('li'), a = el('a');
+      a.href = x.webViewLink; a.target = '_blank'; a.rel = 'noopener'; a.title = x.name;
+      a.append(mark(x), el('span', x.name), el('small', size(x.quotaBytesUsed))); li.append(a); return li;
+    }) : [el('li', t('empty'))]));
+  } catch (e) { ul.replaceChildren(el('li', t('fail') + e.message)); }
 }
 async function load() {
   const n = ++seq;
@@ -120,11 +141,10 @@ async function load() {
 }
 const busy = on => document.body.classList.toggle('busy', on);
 const refresh = () => Promise.all([load(), quota().catch(fail)]);
-// The path as a vertical branch: Drive root at the top, each folder one step deeper.
+// The path as centred chips: Drive root first, then each folder.
 function crumbs(box, st, go) {
   box.replaceChildren(...st.map((s, i) => {
     const b = el('button', '', 'crumb');
-    b.style.setProperty('--d', Math.min(i, 6));
     b.append(mark(s), el('span', s.name));
     if (i === st.length - 1) b.setAttribute('aria-current', 'location');
     b.onclick = () => go(st.slice(0, i + 1));
@@ -154,6 +174,28 @@ const under = (id, dir) => {
 };
 // Drops ids already covered by a selected ancestor folder, so bulk actions don't flatten or double-delete.
 const topIds = ids => ids.filter(id => !ids.some(other => other !== id && under(id, other)));
+// A row counts as selected when it or any folder above it is; trash rows are independent of each other.
+const picked = id => {
+  if (view === 'trash') return sel.has(id);
+  for (let i = id; i; i = known.get(i)?.parents?.[0]) if (sel.has(i)) return true;
+  return false;
+};
+function select(id, on) {
+  if (view === 'trash') { on ? sel.add(id) : sel.delete(id); return; }
+  sel.forEach(s => { if (under(s, id)) sel.delete(s); });
+  if (on) { sel.add(id); return; }
+  if (sel.delete(id)) return;
+  // Unticking inside a ticked folder: untick the folder, keep every sibling along the way ticked.
+  const path = [];
+  let top = id;
+  while (top && !sel.has(top)) { path.push(top); top = known.get(top)?.parents?.[0]; }
+  if (!top) return;
+  sel.delete(top);
+  for (const step of path.reverse()) {
+    (kids.get(top)?.items || []).forEach(k => { if (k.id !== step) sel.add(k.id); });
+    top = step;
+  }
+}
 async function fetchKids(id) {
   const n = seq, state = {};
   kids.set(id, state);
@@ -187,14 +229,14 @@ function animate() {
   clearTimeout(enterTimer); enterTimer = setTimeout(() => l.classList.remove('enter'), 600);
 }
 function card(x, path = []) {
-  const dir = x.mimeType === FOLDER, li = el('li', '', (dir ? 'dir' : 'doc') + (sel.has(x.id) ? ' sel' : ''));
+  const dir = x.mimeType === FOLDER, li = el('li', '', (dir ? 'dir' : 'doc') + (picked(x.id) ? ' sel' : ''));
   const box = el('div', '', 'box'), c = el('input'), b = el('button', '', 'name'), meta = el('span', '', 'meta');
   const expandable = view === 'drive' && isTree();
   if (dir) li.style.setProperty('--k', folderColor(x) || 'var(--folder)');
   meta.append(el('b', x.name), el('small', [dir ? fileCount(x.count) : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
   b.append(mark(x), meta); b.title = x.name;
-  c.type = 'checkbox'; c.checked = sel.has(x.id); c.ariaLabel = x.name;
-  c.onchange = () => { $('#list').classList.remove('enter'); c.checked ? sel.add(x.id) : sel.delete(x.id); draw(); };
+  c.type = 'checkbox'; c.checked = picked(x.id); c.indeterminate = !c.checked && [...sel].some(s => under(s, x.id)); c.ariaLabel = x.name;
+  c.onchange = () => { $('#list').classList.remove('enter'); select(x.id, c.checked); draw(); };
   b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, ...path, x]; load(); } else window.open(x.webViewLink, '_blank', 'noopener'); };
   if (expandable && dir) {
     const tw = el('button', '', 'twist');
@@ -206,7 +248,7 @@ function card(x, path = []) {
   li.append(box);
   if (view === 'drive') {
     box.draggable = true;
-    box.ondragstart = e => { moving = sel.has(x.id) ? [...sel] : [x.id]; e.dataTransfer.setData('text/plain', x.name); box.classList.add('drag'); };
+    box.ondragstart = e => { moving = picked(x.id) ? [...sel] : [x.id]; e.dataTransfer.setData('text/plain', x.name); box.classList.add('drag'); };
     box.ondragend = () => { moving = []; box.classList.remove('drag'); };
     if (dir) dropOn(box, x.id);
   }
@@ -222,7 +264,6 @@ function branch(x, path) {
 function draw() {
   const all = shown(), dirs = all.filter(x => x.mimeType === FOLDER), docs = all.filter(x => x.mimeType !== FOLDER);
   crumbs($('#crumbs'), view === 'trash' ? [{ id: 'trash', name: t('trash') }] : stack, s => { if (view === 'drive') { stack = s; load(); } });
-  if (all.length) $('#crumbs').lastChild.append(el('small', `${dirs.length} folder${EN && dirs.length !== 1 ? 's' : ''} · ${docs.length} ${EN ? (docs.length === 1 ? 'file' : 'files') : 'berkas'}`));
   $('#up').hidden = $('#mkdir').hidden = view === 'trash';
   const group = (key, rows) => rows.length ? [el('li', `${t(key)} (${rows.length})`, 'head'), ...rows.map(x => card(x))] : [];
   // The tree is one continuous branch; the grid keeps its two labelled groups.
@@ -238,11 +279,12 @@ function draw() {
 function bar() {
   const ICONS = { rename: 'pencil', move: 'folder-input', del: 'trash-2', restore: 'refresh-cw', purge: 'trash-2' };
   const act = (k, fn) => { const b = el('button', '', 'btn ' + k); b.append(icon(ICONS[k]), el('span', t(k))); b.title = b.ariaLabel = t(k); b.onclick = fn; return b; };
-  const n = sel.size, ids = topIds([...sel]);
+  const n = sel.size, ids = topIds([...sel]), deep = ids.some(id => known.get(id)?.mimeType === FOLDER);
+  const ask = k => t(k).replace('{n}', ids.length) + (deep ? ' ' + t('withall') : '');
   $('#bar').hidden = !n;
-  $('#bar').replaceChildren(el('b', String(n), 'btn'), ...(view === 'trash'
-    ? [act('restore', () => each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: false })))), act('purge', () => confirm(t('askpurge').replace('{n}', ids.length)) && each(id => api(`${G}/files/${id}`, { method: 'DELETE' }), ids))]
-    : [...(n === 1 ? [act('rename', rename)] : []), act('move', openMove), act('del', () => confirm(t('askdel').replace('{n}', ids.length)) && each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: true })), ids))]));
+  $('#bar').replaceChildren(el('b', String(ids.length) + (deep ? ' + ' + t('inside') : ''), 'btn'), ...(view === 'trash'
+    ? [act('restore', () => each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: false })))), act('purge', () => confirm(ask('askpurge')) && each(id => api(`${G}/files/${id}`, { method: 'DELETE' }), ids))]
+    : [...(n === 1 ? [act('rename', rename)] : []), act('move', openMove), act('del', () => confirm(ask('askdel')) && each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: true })), ids))]));
 }
 async function each(fn, ids = [...sel]) {
   busy(true);
@@ -309,8 +351,26 @@ $('#layout').onclick = () => {
   sel = new Set([...sel].filter(id => items.some(x => x.id === id)));
   draw(); animate();
 };
-$('#q').oninput = draw;
+$('#q').oninput = () => { $('.search').classList.toggle('filled', !!$('#q').value); draw(); };
+const nap = ms => new Promise(ok => setTimeout(ok, ms));
+async function typewriter(box, ghost) {
+  const lines = EN ? ['Find a file or folder', 'Manage Drive with ease', 'Open a branch in one tap', 'Restore from Trash anytime']
+    : ['Cari file atau folder', 'Atur Drive dengan mudah', 'Buka cabang folder sekali ketuk', 'Pulihkan dari Sampah kapan saja'];
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ghost.textContent = lines[0]; return; }
+  for (;;) {
+    box.classList.add('round'); await nap(1400);
+    box.classList.remove('round'); await nap(650);
+    for (const line of lines) {
+      for (let i = 1; i <= line.length; i++) { ghost.textContent = line.slice(0, i); await nap(55); }
+      await nap(1500);
+      for (let i = line.length - 1; i >= 0; i--) { ghost.textContent = line.slice(0, i); await nap(24); }
+      await nap(250);
+    }
+  }
+}
+typewriter($('.search'), $('.ghost'));
 $('#sort').onchange = () => { draw(); animate(); };
+$('#big').ontoggle = biggest;
 $('#login').onclick = () => location.assign('/api/auth/login');
 $('#all').onclick = () => { const s = shown(); sel = new Set(s.every(x => sel.has(x.id)) ? [] : s.map(x => x.id)); draw(); };
 const views = $('.views'), glide = $('.glide');
