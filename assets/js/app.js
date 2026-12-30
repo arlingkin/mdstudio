@@ -55,6 +55,8 @@ const MAXB = 1048576;
 const MAXN = 300;
 const LMAP = { js: 'javascript', mjs: 'javascript', ts: 'typescript', py: 'python', sh: 'bash', yml: 'yaml', html: 'xml', htm: 'xml', vue: 'xml', rs: 'rust', kt: 'kotlin' };
 const isMd = p => /\.(md|markdown|mdx)$/i.test(p);
+// Plain text (LICENSE, notes, .env, *.txt): shown wrapped and unhighlighted.
+const isPlain = p => /^(\.?[^.]+|.*\.(txt|text|log))$/i.test(p.slice(p.lastIndexOf('/') + 1));
 const base = p => p.slice(p.lastIndexOf('/') + 1);
 const ext = p => (/\.([^./]+)$/.exec(base(p)) || [, ''])[1].toLowerCase();
 const cur = () => S.files.get(S.active);
@@ -309,7 +311,9 @@ async function onPicked(files) {
   let last, n = 0, skipped = 0;
   for (const file of files) {
     if (file.size > MAXB || BIN.test(file.name)) { skipped++; continue; }
-    last = addFile(file.name, await file.text(), { type: 'local' });
+    const text = await file.text();
+    if (text.includes('\0')) { skipped++; continue; }
+    last = addFile(file.name, text, { type: 'local' });
     n++;
   }
   done(last, n, skipped);
@@ -838,7 +842,9 @@ function loadEditor() {
   ta.disabled = false;
   ta.readOnly = !!f.ro;
   $('#btn-ro').setAttribute('aria-pressed', !!f.ro);
-  ta.wrap = md ? 'soft' : 'off';
+  const plain = !md && isPlain(f.path);
+  ta.wrap = md || plain ? 'soft' : 'off';
+  app.toggleAttribute('data-plain', plain);
   ta.value = f.content;
   app.dataset.kind = md ? 'md' : 'code';
   render();

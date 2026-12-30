@@ -101,6 +101,8 @@ button { font: inherit; color: inherit; }
 .ta { background: transparent; color: var(--ink); caret-color: var(--ink); resize: none; outline: none; }
 .app[data-kind="code"] .ta { color: transparent; }
 .app[data-kind="md"] .hl, .app[data-kind="none"] .hl { display: none; }
+.app[data-plain] .ta { color: var(--ink); }
+.app[data-plain] .hl { display: none; }
 .preview { overflow: auto; background: var(--paper); color: var(--ink); padding: 1.5rem; }
 .app[data-kind="code"] .preview, .app[data-kind="none"] .panes, .app[data-kind="code"] #modes { display: none; }
 .app[data-kind="code"] .editor { border-right: 0; }
