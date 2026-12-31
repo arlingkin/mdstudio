@@ -63,3 +63,13 @@ html[lang="en"] .bar a.make [data-l="id"], html[lang="id"] .bar a.make [data-l="
 .notes-row #submit { order: 1; }
 .notes-row small { margin: 0 auto 0 0; }
 .notes-row #cancel { order: 1; }
+
+/* GitHub-style HTML alignment: the 72ch cap and block tables would otherwise break centering. */
+.md-note { display: flow-root; }
+.md-note [align="center"], .md-note center { text-align: center; }
+.md-note [align="right"]:not(img):not(table) { text-align: right; }
+.legal .md-note [align] p, .legal .md-note p[align], .legal .md-note [align] li, .legal .md-note center p { max-width: none; }
+.md-note [align="center"] > table, .md-note table[align="center"], .md-note center > table { width: fit-content; margin-inline: auto; }
+.md-note [align] pre { text-align: left; }
+.md-note img[align="left"] { margin: 0 1rem .5rem 0; }
+.md-note img[align="right"] { margin: 0 0 .5rem 1rem; }
