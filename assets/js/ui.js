@@ -415,6 +415,7 @@ function commands() {
     add('panel-left', t('p.side'), () => setSide(app.classList.contains('side-off')), 'Ctrl+\\');
     add('maximize', t('p.focus'), toggleFocus, 'Ctrl+Shift+F');
   }
+  add('files', 'Notes (/notes)', () => { location.href = '/notes'; });
   add('book-open', t('p.guide'), () => { location.href = '/guide'; });
   add('shield-check', t('w.privacy'), () => { location.href = '/privacy'; });
   add('file-text', t('w.terms'), () => { location.href = '/terms'; });

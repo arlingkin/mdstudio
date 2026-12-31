@@ -54,7 +54,7 @@ Desktop and mobile have separate layouts: sidebar, status bar, draggable divider
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl/Cmd` + `K` | Command palette |
+| `Ctrl/Cmd` + `K` | Command palette (also opens `/notes`) |
 | `Ctrl/Cmd` + `S` | Save |
 | `Ctrl/Cmd` + `O` | Open |
 | `Ctrl/Cmd` + `B` / `I` | Bold / italic |
@@ -111,6 +111,10 @@ The app requests Drive access and stores the refresh token in an encrypted, HTTP
 ## Public notes
 
 `/notes` (email sign-in) publishes Markdown at `/your-link`. Uses the Google client and redirect URI above plus the Redis variables. Set `NOTES_OWNER_EMAIL` (admin) and, optionally and before the first sign-in, `NOTES_ID_SECRET` (account hashing; falls back to `COOKIE_KEY`, and changing it orphans accounts). The admin (signed in with `NOTES_OWNER_EMAIL`) gets a dashboard on `/notes`: accounts by email, takedown/restore, delete, block, erase account data and template emails. Addresses are stored encrypted with `COOKIE_KEY`; accounts appear by email after their next sign-in.
+
+- **Embeds:** bare image and badge links (shields.io, badgen, skillicons, GitHub `blob` images and more) render as images. Iframes are not supported.
+- **Link safety:** text that names another domain shows the real host, links with a hidden login part or to `/api/` are disabled, and app classes and input fields are stripped.
+- **Preview:** the Notes panel in the sidebar shows a loading state and 230 ms transitions; motion turns off with "reduce motion".
 
 Optional, for sending from the dashboard (otherwise it opens your mail app):
 
