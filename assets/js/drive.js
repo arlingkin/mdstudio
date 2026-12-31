@@ -11,6 +11,7 @@ const T = {
   offline:['Tidak ada koneksi internet. Periksa jaringan lalu coba lagi','No internet connection. Check your network and try again'], down:['Layanan Drive sedang bermasalah. Coba lagi sebentar','Drive service is unavailable. Try again shortly'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
+  sharedg:['Folder berbagi','Shared folders'], dropbin:['Lepas di sini: ke Sampah','Drop here to trash'], binned:['Dipindahkan ke Sampah','Moved to Trash'], nodel:['Bukan milikmu, tidak bisa dipindah ke Sampah','Not yours, it cannot be moved to Trash'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -55,7 +56,7 @@ const MIMES = [[/pdf$/, 'file-text', 'k-pdf'], [/spreadsheet|ms-excel|csv$/, 'ta
 const kind = x => {
   if (x.id === 'root') return ['google-drive', 'k-drive'];
   if (x.id === 'trash') return ['trash-2', 'k-etc'];
-  if (x.mimeType === FOLDER) return ['folder-solid', 'k-dir'];
+  if (x.mimeType === FOLDER) return [x.shared || x.incoming ? 'folder-shared' : 'folder-solid', 'k-dir'];
   const m = MIMES.find(r => r[0].test(x.mimeType));
   if (m) return [m[1], m[2]];
   return /\.(md|markdown|mdx|txt)$/i.test(x.name) ? ['file-text', 'k-txt'] : /\.(js|ts|py|html|css|json|sh|yml)$/i.test(x.name) ? ['file-code', 'k-code'] : ['files', 'k-etc'];
@@ -68,13 +69,30 @@ function mark(x) {
   tile.append(icon(name));
   return tile;
 }
+// Round avatars like Drive's shared folders: the owner of a folder shared with you, or the people you shared yours with.
+const people = x => x.mimeType !== FOLDER || !(x.shared || x.incoming) ? []
+  : x.ownedByMe === false ? x.owners || [] : (x.permissions || []).filter(p => p.role !== 'owner' && p.emailAddress);
+function faces(list) {
+  const box = el('span', '', 'faces');
+  box.append(...list.slice(0, 3).map(p => {
+    const who = p.emailAddress || p.displayName || '?', face = el('span', '', 'face'), initial = who[0].toUpperCase();
+    face.title = who;
+    if (!p.photoLink) { face.textContent = initial; return face; }
+    const img = el('img');
+    img.alt = who; img.referrerPolicy = 'no-referrer'; img.loading = 'lazy'; img.src = p.photoLink;
+    img.onerror = () => face.replaceChildren(initial);
+    face.append(img); return face;
+  }));
+  if (list.length > 3) box.append(el('span', '+' + (list.length - 3), 'face'));
+  return box;
+}
 const fileCount = n => n ? `${n > 99 ? '99+' : n} ${EN && n > 1 ? 'files' : 'file'}` : '';
 const size = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; n = +n || 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; };
 
 async function list(q) {
   const out = []; let page = '';
   do {
-    const p = new URLSearchParams({ q, pageSize: 200, pageToken: page, fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,parents,webViewLink,explicitlyTrashed,folderColorRgb)' });
+    const p = new URLSearchParams({ q, pageSize: 200, pageToken: page, fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,parents,webViewLink,explicitlyTrashed,folderColorRgb,shared,ownedByMe,owners(displayName,emailAddress,photoLink),permissions(role,emailAddress,displayName,photoLink),capabilities(canTrash,canRename,canMoveItemWithinDrive))' });
     const j = await (await api(`${G}/files?${p}`)).json();
     out.push(...j.files); page = j.nextPageToken || '';
   } while (page && out.length < 2000);
@@ -137,8 +155,15 @@ async function load() {
   sel.clear(); known.clear(); kids.clear(); items = []; draw(); note('');
   $('#list').replaceChildren(...Array.from({ length: 6 }, () => el('li', '', 'skel')));
   try {
-    const r = view === 'trash' ? (await list('trashed=true')).filter(x => x.explicitlyTrashed) : await list(inside(stack.at(-1).id));
+    // Shared folders live outside My Drive, so the root asks for them separately; they are optional.
+    const atRoot = view === 'drive' && stack.length === 1;
+    const [own, shared] = await Promise.all([
+      view === 'trash' ? list('trashed=true').then(rows => rows.filter(x => x.explicitlyTrashed)) : list(inside(stack.at(-1).id)),
+      atRoot ? list(`sharedWithMe=true and trashed=false and mimeType='${FOLDER}'`).catch(e => { console.warn('shared folders failed', e.message); return []; }) : [],
+    ]);
     if (n !== seq) return;
+    const mine = new Set(own.map(x => x.id));
+    const r = [...own, ...shared.filter(x => !mine.has(x.id)).map(x => ({ ...x, incoming: true }))];
     r.forEach(x => known.set(x.id, x));
     items = r; note(r.length ? '' : t('empty')); draw();
     animate();
@@ -162,10 +187,67 @@ function crumbs(box, st, go) {
     return b;
   }));
 }
+const can = (id, what) => known.get(id)?.capabilities?.[what] !== false;
+// Trash is recoverable, so a drop needs no confirmation.
+async function trash(ids) {
+  moving = [];
+  const todo = topIds(ids).filter(id => can(id, 'canTrash'));
+  if (!todo.length) { note(t('nodel')); return; }
+  await each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: true })), todo);
+  if (!$('#note').textContent) note(t('binned'));
+}
+const drop = (ids, dest) => dest === 'trash' ? trash(ids) : moveTo(ids, dest);
+function dragging(on, box) {
+  box.classList.toggle('drag', on);
+  // Deferred: changing the page inside dragstart can cancel a native drag.
+  setTimeout(() => { $('#trashzone').hidden = !on || !moving.length; });
+}
+// Phones: long-press picks a row up (native drag and drop is unreliable on touch), lift to drop.
+function touchDrag(box, x) {
+  box.ontouchstart = start => {
+    if (start.touches.length !== 1 || start.target.closest('input, .twist')) return;
+    const { clientX: x0, clientY: y0 } = start.touches[0];
+    let live = false, over = null, ghost;
+    const at = (px, py) => {
+      ghost.style.translate = `${px}px ${py}px`;
+      const hit = document.elementFromPoint(px, py)?.closest('[data-drop]');
+      const next = hit && !moving.includes(hit.dataset.drop) ? hit : null;
+      if (next === over) return;
+      over?.classList.remove('over'); next?.classList.add('over'); over = next;
+    };
+    const timer = setTimeout(() => {
+      live = true; moving = picked(x.id) ? [...sel] : [x.id];
+      ghost = el('div', moving.length > 1 ? `${x.name} +${moving.length - 1}` : x.name, 'ghostrow');
+      document.body.append(ghost); dragging(true, box); at(x0, y0); navigator.vibrate?.(15);
+    }, 350);
+    const move = e => {
+      const p = e.touches[0];
+      if (live) { e.preventDefault(); at(p.clientX, p.clientY); }
+      else if (Math.hypot(p.clientX - x0, p.clientY - y0) > 10) end(); // a scroll, not a press
+    };
+    const up = e => {
+      if (!live) { end(); return; }
+      e.preventDefault(); // no click after a drag
+      const ids = moving, dest = e.type === 'touchend' ? over?.dataset.drop : '';
+      end();
+      if (dest) drop(ids, dest);
+    };
+    function end() {
+      clearTimeout(timer);
+      box.removeEventListener('touchmove', move); box.removeEventListener('touchend', up); box.removeEventListener('touchcancel', up);
+      if (!live) return;
+      over?.classList.remove('over'); ghost.remove(); moving = []; dragging(false, box);
+    }
+    box.addEventListener('touchmove', move, { passive: false });
+    box.addEventListener('touchend', up); box.addEventListener('touchcancel', up);
+  };
+  box.oncontextmenu = e => { if (matchMedia('(pointer: coarse)').matches) e.preventDefault(); };
+}
 function dropOn(node, id) {
+  node.dataset.drop = id;
   node.ondragover = e => { if (view === 'drive' && moving.length && !moving.includes(id)) { e.preventDefault(); node.classList.add('over'); } };
   node.ondragleave = () => node.classList.remove('over');
-  node.ondrop = e => { e.preventDefault(); e.stopPropagation(); node.classList.remove('over'); if (moving.length) moveTo(moving, id); };
+  node.ondrop = e => { e.preventDefault(); e.stopPropagation(); node.classList.remove('over'); if (moving.length) drop(moving, id); };
 }
 const order = rows => {
   const by = $('#sort').value;
@@ -243,7 +325,9 @@ function card(x, path = []) {
   const box = el('div', '', 'box'), c = el('input'), b = el('button', '', 'name'), meta = el('span', '', 'meta');
   const expandable = view === 'drive' && isTree();
   if (dir) li.style.setProperty('--k', folderColor(x) || 'var(--folder)');
-  meta.append(el('b', x.name), el('small', [dir ? fileCount(x.count) : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
+  const who = people(x);
+  meta.append(el('b', x.name), el('small', [x.incoming && who[0]?.emailAddress, dir ? fileCount(x.count) : size(x.size), x.modifiedTime && new Date(x.modifiedTime).toLocaleDateString(EN ? 'en' : 'id', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')));
+  if (who.length) meta.append(faces(who));
   b.append(mark(x), meta); b.title = x.name;
   c.type = 'checkbox'; c.checked = picked(x.id); c.indeterminate = !c.checked && [...sel].some(s => under(s, x.id)); c.ariaLabel = x.name;
   c.onchange = () => { $('#list').classList.remove('enter'); select(x.id, c.checked); draw(); };
@@ -257,9 +341,10 @@ function card(x, path = []) {
   box.append(b, c);
   li.append(box);
   if (view === 'drive') {
-    box.draggable = true;
-    box.ondragstart = e => { moving = picked(x.id) ? [...sel] : [x.id]; e.dataTransfer.setData('text/plain', x.name); box.classList.add('drag'); };
-    box.ondragend = () => { moving = []; box.classList.remove('drag'); };
+    box.draggable = matchMedia('(pointer: fine)').matches;
+    box.ondragstart = e => { moving = picked(x.id) ? [...sel] : [x.id]; e.dataTransfer.setData('text/plain', x.name); dragging(true, box); };
+    box.ondragend = () => { moving = []; dragging(false, box); };
+    touchDrag(box, x);
     if (dir) dropOn(box, x.id);
   }
   if (expandable && dir && open.has(x.id)) li.append(branch(x, [...path, x]));
@@ -272,12 +357,13 @@ function branch(x, path) {
   return ul;
 }
 function draw() {
-  const all = shown(), dirs = all.filter(x => x.mimeType === FOLDER), docs = all.filter(x => x.mimeType !== FOLDER);
+  const all = shown(), own = all.filter(x => !x.incoming), shared = all.filter(x => x.incoming);
+  const dirs = own.filter(x => x.mimeType === FOLDER), docs = own.filter(x => x.mimeType !== FOLDER);
   crumbs($('#crumbs'), view === 'trash' ? [{ id: 'trash', name: t('trash') }] : stack, s => { if (view === 'drive') { stack = s; load(); } });
   $('#up').hidden = $('#mkdir').hidden = view === 'trash';
   const group = (key, rows) => rows.length ? [el('li', `${t(key)} (${rows.length})`, 'head'), ...rows.map(x => card(x))] : [];
   // The tree is one continuous branch; the grid keeps its two labelled groups.
-  $('#list').replaceChildren(...(isTree() ? all.map(x => card(x)) : [...group('folders', dirs), ...group('files', docs)]));
+  $('#list').replaceChildren(...(isTree() ? own.map(x => card(x)) : [...group('folders', dirs), ...group('files', docs)]), ...group('sharedg', shared));
   const every = all.length > 0 && all.every(x => sel.has(x.id)), btn = $('#all');
   btn.disabled = !all.length;
   if (btn.getAttribute('aria-pressed') !== String(every)) {
@@ -294,7 +380,8 @@ function bar() {
   $('#bar').hidden = !n;
   $('#bar').replaceChildren(el('b', String(ids.length) + (deep ? ' + ' + t('inside') : ''), 'btn'), ...(view === 'trash'
     ? [act('restore', () => each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: false })))), act('purge', () => confirm(ask('askpurge')) && each(id => api(`${G}/files/${id}`, { method: 'DELETE' }), ids))]
-    : [...(n === 1 ? [act('rename', rename)] : []), act('move', openMove), act('del', () => confirm(ask('askdel')) && each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: true })), ids))]));
+    : [...(n === 1 && can(ids[0], 'canRename') ? [act('rename', rename)] : []), ...(ids.every(id => can(id, 'canMoveItemWithinDrive')) ? [act('move', openMove)] : []),
+      ...(ids.every(id => can(id, 'canTrash')) ? [act('del', () => confirm(ask('askdel')) && trash(ids))] : [])]));
 }
 async function each(fn, ids = [...sel]) {
   busy(true);
@@ -312,7 +399,7 @@ function rename() {
 function moveTo(ids, dest) {
   moving = [];
   // Skip no-op and impossible moves: already in the open folder, or a folder into itself.
-  const todo = topIds(ids).filter(id => id !== dest && !under(dest, id) && !known.get(id)?.parents?.includes(dest) && !(dest === stack.at(-1).id && items.some(i => i.id === id)));
+  const todo = topIds(ids).filter(id => can(id, 'canMoveItemWithinDrive') && id !== dest && !under(dest, id) && !known.get(id)?.parents?.includes(dest) && !(dest === stack.at(-1).id && items.some(i => i.id === id)));
   each(id => {
     const x = known.get(id);
     return api(`${G}/files/${id}?` + new URLSearchParams({ addParents: dest, removeParents: (x.parents || []).join() }), json('PATCH', {}));
@@ -393,6 +480,9 @@ function setView(v) {
   load();
 }
 document.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => setView(b.dataset.view); });
+// Drop targets for trashing: the Trash tab, plus a floating zone because the tab may be scrolled away.
+dropOn($('[data-view=trash]'), 'trash');
+dropOn($('#trashzone'), 'trash');
 // Swipe: the glass pill follows the finger, then snaps to the nearer side.
 let from = null, dragged = false;
 views.onpointerdown = e => { from = e.clientX; dragged = false; };

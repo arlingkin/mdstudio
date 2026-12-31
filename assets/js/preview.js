@@ -2,6 +2,8 @@
 // Runs after drive.js and uses its helpers. File bytes are untrusted: only textContent and typed blob URLs.
 'use strict';
 const PREVIEW_MAX = 15 * 1024 * 1024, PREVIEW_TIMEOUT = 120000, TEXT_MAX = 200000, HEX_MAX = 4096, ZIP_MAX = 500;
+// Text and hex views download only this much; enough for TEXT_MAX characters of mostly-ASCII text.
+const HEAD_BYTES = 512 * 1024;
 // Extension fallback for uploads that Drive labels application/octet-stream.
 const PREVIEW_TYPES = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif', webp:'image/webp', avif:'image/avif', bmp:'image/bmp', svg:'image/svg+xml',
   mp4:'video/mp4', m4v:'video/mp4', webm:'video/webm', mov:'video/quicktime', mp3:'audio/mpeg', m4a:'audio/mp4', ogg:'audio/ogg', wav:'audio/wav', flac:'audio/flac', pdf:'application/pdf' };
@@ -9,10 +11,10 @@ const PREVIEW_TYPES = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gi
 const canPreview = x => !x.mimeType.startsWith('application/vnd.google-apps.') && x.size !== undefined && +x.size < PREVIEW_MAX;
 const previewType = x => /^(image|video|audio)\/|^application\/pdf$/.test(x.mimeType) ? x.mimeType : PREVIEW_TYPES[x.name.split('.').pop().toLowerCase()] || '';
 
-// Returns the text when the bytes are clean UTF-8, else null.
-function asText(bytes) {
+// Returns the text when the bytes are clean UTF-8, else null. `cut` tolerates a character split at the end.
+function asText(bytes, cut) {
   if (bytes.includes(0)) return null;
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return null; }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: cut }); } catch { return null; }
 }
 // Names and sizes from a ZIP central directory (apk, jar, zip, docx). Null when not a readable ZIP.
 function zipEntries(bytes) {
@@ -36,9 +38,9 @@ const hexDump = bytes => Array.from({ length: Math.ceil(Math.min(bytes.length, H
 }).join('\n');
 
 // Non-media view: text, else archive listing, else hex.
-function dataView(bytes) {
-  const text = asText(bytes);
-  if (text !== null) return [el('pre', text.slice(0, TEXT_MAX) + (text.length > TEXT_MAX ? '\n…' : '') || t('empty'))];
+function dataView(bytes, cut) {
+  const text = asText(bytes, cut);
+  if (text !== null) return [el('pre', text.slice(0, TEXT_MAX) + (cut || text.length > TEXT_MAX ? '\n…' : '') || t('empty'))];
   const zip = zipEntries(bytes);
   if (zip) {
     const ul = el('ul', '', 'zip');
@@ -62,25 +64,48 @@ async function preview(x) {
   dlg.showModal();
   const timer = setTimeout(() => stop.abort(new DOMException('timeout', 'TimeoutError')), PREVIEW_TIMEOUT);
   try {
-    const raw = await (await api(`${G}/files/${encodeURIComponent(x.id)}?alt=media`, { signal: stop.signal })).blob();
-    const type = previewType(x), blob = new Blob([raw], { type: type || 'application/octet-stream' });
-    const bytes = new Uint8Array(await raw.arrayBuffer());
+    const src = `${G}/files/${encodeURIComponent(x.id)}?alt=media`, type = previewType(x), kindOf = type.split('/')[0];
+    const media = kindOf === 'image' || kindOf === 'video' || kindOf === 'audio' || (type === 'application/pdf' && navigator.pdfViewerEnabled);
+    const get = async headers => (await api(src, { signal: stop.signal, headers })).blob();
+    let raw = await get(!media && +x.size > HEAD_BYTES ? { Range: `bytes=0-${HEAD_BYTES - 1}` } : {});
+    // A ZIP keeps its index at the end, so listing it needs the whole file.
+    if (raw.size < +x.size && new Uint8Array(await raw.slice(0, 2).arrayBuffer()).join() === '80,75') raw = await get({});
     if (stop.signal.aborted) return;
-    url = URL.createObjectURL(blob);
+    const cut = raw.size < +x.size;
     const save = link('download', 'primary');
-    save.href = url; save.download = x.name;
+    save.download = x.name;
+    const offer = blob => { url = URL.createObjectURL(blob); save.href = url; };
+    if (!cut) offer(new Blob([raw], { type: type || 'application/octet-stream' }));
+    else {
+      // Only the start was fetched: the rest is downloaded when actually asked for.
+      save.href = '#';
+      save.onclick = async e => {
+        if (url) return;
+        e.preventDefault();
+        save.textContent = t('loading');
+        try {
+          const full = await get({});
+          if (stop.signal.aborted) return;
+          offer(full); save.textContent = t('download'); save.click();
+        } catch (err) { save.textContent = why(err); }
+      };
+    }
     actions.replaceChildren(open, save);
-    const fallback = () => body.replaceChildren(...dataView(bytes));
-    const kindOf = type.split('/')[0];
-    if (kindOf === 'image' || kindOf === 'video' || kindOf === 'audio') {
+    // Decode at most HEAD_BYTES unless it is an archive, so a large file is never copied twice.
+    const fallback = async () => {
+      const zip = new Uint8Array(await raw.slice(0, 2).arrayBuffer()).join() === '80,75';
+      const part = zip ? raw : raw.slice(0, HEAD_BYTES);
+      body.replaceChildren(...dataView(new Uint8Array(await part.arrayBuffer()), part.size < +x.size));
+    };
+    if (media && kindOf !== 'application') {
       const m = el(kindOf === 'image' ? 'img' : kindOf);
-      if (kindOf === 'image') m.alt = x.name; else { m.controls = true; m.playsInline = true; m.preload = 'metadata'; }
+      if (kindOf === 'image') { m.alt = x.name; m.decoding = 'async'; } else { m.controls = true; m.playsInline = true; m.preload = 'metadata'; }
       m.onerror = fallback; // codec or format the browser cannot decode
       m.src = url;
       body.replaceChildren(m);
-    } else if (type === 'application/pdf' && navigator.pdfViewerEnabled) {
+    } else if (media) {
       const f = el('iframe'); f.title = x.name; f.src = url; body.replaceChildren(f);
-    } else fallback();
+    } else await fallback();
   } catch (e) {
     // A closed dialog aborts silently; a timeout or HTTP error is shown.
     if (!stop.signal.aborted || stop.signal.reason?.name === 'TimeoutError') body.replaceChildren(el('p', why(stop.signal.aborted ? stop.signal.reason : e), 'wait'));
