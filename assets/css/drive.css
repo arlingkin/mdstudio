@@ -160,17 +160,31 @@ body.out aside > :not(.hero), body.out main > :not(#login) { display:none; }
 .face img { width:100%; height:100%; object-fit:cover; }
 #list[data-layout=list] li.head:not(.skel) { padding-left:0; }
 #list[data-layout=list] li.head:not(.skel)::before, #list[data-layout=list] li.head:not(.skel)::after { display:none; }
-/* Transfer meter: floats above the Back button while uploading; sits under the header in the preview. */
-#xfers { position:fixed; z-index:2; left:50%; translate:-50%; bottom:calc(5.2rem + env(safe-area-inset-bottom)); width:min(92vw,420px); }
-.xfer { flex:none; display:grid; gap:.4rem; padding:.7rem .9rem; border:1px solid color-mix(in srgb,var(--ac) 40%,var(--line)); border-radius:18px; background:var(--card); box-shadow:0 8px 30px #0005; font-size:.8rem; font-variant-numeric:tabular-nums; }
+/* Transfer meter: a pill pinned to the top of the screen, clear of the Back button; also used in the preview. */
+#xfers { position:fixed; z-index:2; left:50%; translate:-50%; top:calc(.5rem + env(safe-area-inset-top)); width:min(92vw,420px); display:grid; gap:.5rem; }
+main:has(#xfers .xfer) #note { display:none; }
+.xfer { flex:none; display:grid; gap:.4rem; padding:.45rem .9rem .45rem .45rem; border:1px solid color-mix(in srgb,var(--ac) 40%,var(--line)); border-radius:32px; background:var(--card); box-shadow:0 8px 30px #0005; font-size:.8rem; font-variant-numeric:tabular-nums; }
 .xhead, .xfoot { display:flex; align-items:center; gap:.6rem; }
-.xhead b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.xspeed { font-size:1.05rem; font-weight:700; color:var(--link); white-space:nowrap; }
-.xbar { appearance:none; width:100%; height:6px; border:0; border-radius:99px; overflow:hidden; background:var(--line); }
-.xbar::-webkit-progress-bar { background:var(--line); } .xbar::-webkit-progress-value { background:var(--ac); transition:width .2s; } .xbar::-moz-progress-bar { background:var(--ac); }
-.xdone { flex:1; color:var(--mut); white-space:nowrap; }
-.xcap { width:32%; min-width:80px; height:28px; accent-color:var(--ac); }
+.xinfo { flex:1; min-width:0; display:grid; } .xinfo b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.xspeed { font-size:1rem; font-weight:700; color:var(--link); white-space:nowrap; }
+.xring { position:relative; flex:none; display:grid; place-items:center; width:48px; height:48px; padding:0; border:0; border-radius:50%; background:conic-gradient(var(--ac) calc(var(--p,0) * 1%),var(--line) 0); color:inherit; font:700 .7rem system-ui,sans-serif; cursor:pointer; }
+.xring::before { content:""; position:absolute; inset:4px; border-radius:50%; background:var(--card); }
+.xring::after { content:""; position:absolute; inset:-3px; border-radius:50%; border:2px solid transparent; border-top-color:var(--link); animation:spin .9s linear infinite; }
+.xpct { position:relative; }
+.xfoot { padding:0 0 .2rem .5rem; }
+.xcap { flex:1; min-width:0; height:28px; accent-color:var(--ac); }
 .xlimit { min-width:5.5em; text-align:right; color:var(--mut); }
+/* File action sheet: opens before anything is fetched. */
+#act { margin:auto auto 0; width:min(100%,460px); max-width:100%; border-radius:24px 24px 0 0; padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+#act::backdrop { background:#000a; }
+#act[open] { animation:rise .25s; }
+#act header { display:flex; align-items:center; gap:.7rem; margin-bottom:.8rem; } #act header div { flex:1; min-width:0; }
+#act h2 { margin:0; font-size:1rem; overflow-wrap:anywhere; }
+#act .close { width:42px; height:42px; padding:0; flex:none; }
+.acts { display:grid; gap:.4rem; }
+.acts .btn { justify-content:flex-start; gap:.8rem; min-height:48px; padding-inline:1.1rem; text-decoration:none; }
+.acts .primary { justify-content:center; }
+@media (min-width:600px) { #act { margin:auto; border-radius:24px; } }
 /* One soft accent light behind the header; everything else stays quiet. */
 body { background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(--ac) 13%,transparent),transparent 70%) no-repeat,var(--bg); min-height:100dvh; }
 .hero i { background:linear-gradient(150deg,color-mix(in srgb,var(--ac) 24%,var(--card)),var(--card) 70%); border-color:color-mix(in srgb,var(--ac) 35%,var(--line)); box-shadow:0 8px 24px color-mix(in srgb,var(--ac) 18%,transparent); }

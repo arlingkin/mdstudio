@@ -14,6 +14,7 @@ const T = {
   sharedg:['Folder berbagi','Shared folders'], dropbin:['Lepas di sini: ke Sampah','Drop here to trash'], binned:['Dipindahkan ke Sampah','Moved to Trash'], nodel:['Bukan milikmu, tidak bisa dipindah ke Sampah','Not yours, it cannot be moved to Trash'],
   capup:['Batas kecepatan unggah','Upload speed limit'], capdown:['Batas kecepatan unduh','Download speed limit'], max:['Maks','Max'],
   copylink:['Salin link','Copy link'], copied:['Link tersalin. Aksesnya mengikuti izin berbagi','Link copied. Access follows sharing permissions'],
+  preview:['Pratinjau','Preview'], toobig:['Terlalu besar untuk pratinjau','Too large to preview'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -94,7 +95,7 @@ const size = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; n = +n || 0;
 async function list(q) {
   const out = []; let page = '';
   do {
-    const p = new URLSearchParams({ q, pageSize: 200, pageToken: page, fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,parents,webViewLink,explicitlyTrashed,folderColorRgb,shared,ownedByMe,owners(displayName,emailAddress,photoLink),permissions(role,emailAddress,displayName,photoLink),capabilities(canTrash,canRename,canMoveItemWithinDrive))' });
+    const p = new URLSearchParams({ q, pageSize: 200, pageToken: page, fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,parents,webViewLink,webContentLink,explicitlyTrashed,folderColorRgb,shared,ownedByMe,owners(displayName,emailAddress,photoLink),permissions(role,emailAddress,displayName,photoLink),capabilities(canTrash,canRename,canMoveItemWithinDrive))' });
     const j = await (await api(`${G}/files?${p}`)).json();
     out.push(...j.files); page = j.nextPageToken || '';
   } while (page && out.length < 2000);
@@ -333,7 +334,7 @@ function card(x, path = []) {
   b.append(mark(x), meta); b.title = x.name;
   c.type = 'checkbox'; c.checked = picked(x.id); c.indeterminate = !c.checked && [...sel].some(s => under(s, x.id)); c.ariaLabel = x.name;
   c.onchange = () => { $('#list').classList.remove('enter'); select(x.id, c.checked); draw(); };
-  b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, ...path, x]; load(); } else if (canPreview(x)) preview(x); else window.open(x.webViewLink, '_blank', 'noopener'); };
+  b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, ...path, x]; load(); } else fileActions(x); };
   if (expandable && dir) {
     const tw = el('button', '', 'twist');
     tw.dataset.twist = x.id; tw.setAttribute('aria-expanded', open.has(x.id)); tw.ariaLabel = t('peek') + ' ' + x.name;

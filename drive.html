@@ -25,16 +25,17 @@
   <div class="tools"><div class="search"><input type="search" id="q"><svg class="ic lens" aria-hidden="true"><use href="/assets/icons/sprite.svg#search"/></svg><span class="ghost" aria-hidden="true"></span></div><label class="btn sort"><svg class="ic " aria-hidden="true"><use href="/assets/icons/sprite.svg#filter"/></svg><select id="sort" aria-label="Sort"><option value="name" data-t="byname"></option><option value="date" data-t="bydate"></option><option value="size" data-t="bysize"></option></select><svg class="ic " aria-hidden="true"><use href="/assets/icons/sprite.svg#chevron-down"/></svg></label><button class="btn" id="all"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#square-check"/></svg><span data-t="all"></span></button><button class="btn" id="layout" aria-label="Layout"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#layout-grid"/></svg></button></div>
   <nav id="crumbs"></nav>
   <p id="note" role="status"></p>
+  <div id="xfers" aria-live="off"></div>
   <button class="btn primary" id="login" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#google-drive"/></svg><span data-t="login"></span></button>
   <ul id="list"></ul>
 </main>
 </div>
 <div id="bar" hidden></div>
-<div id="xfers" aria-live="off"></div>
 <div id="trashzone" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#trash-2"/></svg><span data-t="dropbin"></span></div>
 <a id="back" href="/" data-t="back"></a>
 <dialog id="fdlg"><form id="fform"><h2 data-t="newfolder"></h2><i class="tile k-dir" id="fpreview"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#folder-solid"/></svg></i><input type="text" id="fname" maxlength="200" autocomplete="off" required><fieldset><legend data-t="color"></legend><div id="swatches"></div></fieldset><div class="row"><button class="btn" type="button" id="fno" data-t="cancel"></button><button class="btn primary" data-t="create"></button></div></form></dialog>
 <dialog id="dlg"><h2 data-t="moveto"></h2><nav id="dcrumbs"></nav><ul id="dlist"></ul><div class="row"><button class="btn" id="dno" data-t="cancel"></button><button class="btn primary" id="dok" data-t="movehere"></button></div></dialog>
+<dialog id="act"><header><span class="mark"></span><div><h2></h2><small></small></div><button class="btn close" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button></header><div class="acts"></div></dialog>
 <dialog id="view"><header><div><h2></h2><small></small></div><button class="btn close" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button></header><div class="body"></div><div class="row"></div></dialog>
 </body>
 </html>

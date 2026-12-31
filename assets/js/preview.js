@@ -1,4 +1,5 @@
-// Lightbox preview for /drive files below PREVIEW_MAX. Input: a Drive file record; output: a <dialog>.
+// File action sheet and lightbox preview for /drive. Input: a Drive file record; output: a <dialog>.
+// Only files below PREVIEW_MAX are previewed or fetched in-page.
 // Runs after drive.js and uses its helpers. File bytes are untrusted: only textContent and typed blob URLs.
 'use strict';
 const PREVIEW_MAX = 15 * 1024 * 1024, PREVIEW_TIMEOUT = 120000, TEXT_MAX = 200000, HEX_MAX = 4096, ZIP_MAX = 500;
@@ -122,6 +123,52 @@ async function preview(x) {
     if (!stop.signal.aborted || stop.signal.reason?.name === 'TimeoutError') body.replaceChildren(el('p', why(stop.signal.aborted ? stop.signal.reason : e), 'wait'));
   } finally { clearTimeout(timer); }
 }
+
+// Small files are fetched with the session token; large ones go to the browser's own downloader, off the heap.
+async function download(x) {
+  const save = (href, name) => { const a = el('a'); a.href = href; if (name) a.download = name; a.rel = 'noopener'; a.click(); };
+  if (!(+x.size < PREVIEW_MAX)) { if (x.webContentLink) save(x.webContentLink); else window.open(x.webViewLink, '_blank', 'noopener'); return; }
+  const meter = Xfer.meter('down', x.name, +x.size, { cap: t('capdown'), max: t('max') });
+  if (meter) document.querySelector('#xfers').append(meter.box); else note(t('loading'));
+  try {
+    const r = await api(`${G}/files/${encodeURIComponent(x.id)}?alt=media`, { signal: AbortSignal.timeout(PREVIEW_TIMEOUT * 5) });
+    const url = URL.createObjectURL(new Blob([await Xfer.blob(r, meter)], { type: 'application/octet-stream' }));
+    save(url, x.name);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if (!meter) note('');
+  } catch (e) { fail(e); }
+  finally { meter?.box.remove(); }
+}
+
+// Tapping a file only opens this sheet: nothing is fetched until an action is chosen.
+function fileActions(x) {
+  const dlg = document.querySelector('#act'), google = x.mimeType.startsWith('application/vnd.google-apps.');
+  const item = (key, name, fn, cls = '') => {
+    const b = el('button', '', 'btn ' + cls); b.type = 'button';
+    b.append(icon(name), el('span', t(key)));
+    b.onclick = () => { dlg.close(); fn(); };
+    return b;
+  };
+  // Rename, move and trash reuse the selection actions, so select just this file first.
+  const only = fn => () => { sel = new Set([x.id]); draw(); fn(); };
+  dlg.querySelector('.mark').replaceChildren(mark(x));
+  dlg.querySelector('h2').textContent = x.name;
+  dlg.querySelector('header small').textContent = [!google && size(x.size), !google && !canPreview(x) && t('toobig')].filter(Boolean).join(' · ');
+  dlg.querySelector('.acts').replaceChildren(...[
+    canPreview(x) && item('preview', 'image', () => preview(x), 'primary'),
+    !google && item('download', 'download', () => download(x)),
+    x.webViewLink && item('openin', 'google-drive', () => window.open(x.webViewLink, '_blank', 'noopener')),
+    x.webViewLink && item('copylink', 'link', () => navigator.clipboard.writeText(x.webViewLink).then(() => note(t('copied')), fail)),
+    can(x.id, 'canRename') && item('rename', 'pencil', only(rename)),
+    can(x.id, 'canMoveItemWithinDrive') && item('move', 'folder-input', only(openMove)),
+    can(x.id, 'canTrash') && item('del', 'trash-2', only(() => confirm(t('askdel').replace('{n}', 1)) && trash([x.id])), 'del'),
+  ].filter(Boolean));
+  dlg.showModal();
+}
+const sheet = document.querySelector('#act');
+sheet.querySelector('.close').onclick = () => sheet.close();
+sheet.querySelector('.close').ariaLabel = t('close');
+sheet.onclick = e => { if (e.target === sheet) sheet.close(); };
 
 const viewer = document.querySelector('#view');
 viewer.querySelector('.close').onclick = () => viewer.close();

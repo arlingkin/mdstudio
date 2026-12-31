@@ -18,14 +18,19 @@ const Xfer = (() => {
       if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
     };
   }
-  // A compact card: name, speed, progress bar and the cap slider. Returns null for small files.
+  // A pill with a spinning progress ring; tapping it reveals the cap slider. Returns null for small files.
   function meter(dir, name, total, words) {
     if (!(total > METER_MIN)) return null;
     const box = make('div', 'xfer ' + dir), head = make('div', 'xhead'), speed = make('output', 'xspeed', '…');
-    const bar = make('progress', 'xbar'), foot = make('div', 'xfoot'), done = make('span', 'xdone');
-    const range = make('input', 'xcap'), cap = make('span', 'xlimit'), samples = [[performance.now(), 0]];
-    head.append(make('b', '', name), speed);
-    bar.max = total; bar.value = 0;
+    const ring = make('button', 'xring'), pct = make('span', 'xpct', '0%'), info = make('div', 'xinfo');
+    const foot = make('div', 'xfoot'), done = make('small', 'xdone'), range = make('input', 'xcap'), cap = make('span', 'xlimit');
+    const samples = [[performance.now(), 0]];
+    ring.type = 'button'; ring.ariaLabel = words.cap; ring.title = words.cap; ring.ariaExpanded = 'false';
+    ring.append(pct);
+    info.append(make('b', '', name), done);
+    head.append(ring, info, speed);
+    foot.hidden = true;
+    ring.onclick = () => { foot.hidden = !foot.hidden; ring.ariaExpanded = String(!foot.hidden); };
     range.type = 'range'; range.min = 0; range.max = STEPS.length - 1; range.ariaLabel = words.cap;
     const at = STEPS.indexOf(caps[dir]);
     range.value = at < 0 ? STEPS.length - 1 : at;
@@ -35,8 +40,8 @@ const Xfer = (() => {
       try { localStorage.setItem('mdstudio-cap-' + dir, caps[dir]); } catch {}
     };
     label();
-    foot.append(done, range, cap);
-    box.append(head, bar, foot);
+    foot.append(range, cap);
+    box.append(head, foot);
     return {
       box,
       set(n) {
@@ -45,8 +50,9 @@ const Xfer = (() => {
         while (samples.length > 2 && now - samples[0][0] > WINDOW_MS) samples.shift();
         const [t0, n0] = samples[0];
         if (now - t0 > 200) speed.textContent = bytes(Math.max(0, n - n0) / (now - t0) * 1000) + '/s';
-        bar.value = n;
-        done.textContent = `${Math.min(100, Math.round(n / total * 100))}% · ${bytes(n)} / ${bytes(total)}`;
+        const p = Math.min(100, Math.round(n / total * 100));
+        ring.style.setProperty('--p', p); pct.textContent = p + '%';
+        done.textContent = `${bytes(n)} / ${bytes(total)}`;
       },
     };
   }
