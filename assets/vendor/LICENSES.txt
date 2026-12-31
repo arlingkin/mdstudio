@@ -17,3 +17,5 @@ Copyright (c) 2014 - 2022 Knut Sveidqvist
 
 katex 0.19.1 (MIT)
 Copyright (c) 2013-2020 Khan Academy and other contributors
+
+Inter (glyph bitmaps in api/_ogfont.js) - SIL Open Font License 1.1, https://github.com/rsms/inter

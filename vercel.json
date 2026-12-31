@@ -79,8 +79,22 @@
         }
       ]
     }
+,
+    {
+      "source": "/og-note.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=3600"
+        }
+      ]
+    }
   ],
   "rewrites": [
+    {
+      "source": "/og-note.png",
+      "destination": "/api/og-note"
+    },
     {
       "source": "/:slug([a-z0-9-]{3,40})",
       "destination": "/api/page?slug=:slug"

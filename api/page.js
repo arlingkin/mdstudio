@@ -71,14 +71,20 @@ module.exports = async (req, res) => {
     if (!body) return message(res, 404, 'This note does not exist.', 'Catatan ini tidak ada.');
     const title = esc(stored || slug), desc = esc(plain(body).slice(0, 160) || 'mdstudio note');
     const origin = esc(a.origin(req));
+    const card = `${origin}/og-note.png?slug=${slug}&amp;v=${Number(updated) || 0}`;
     const head = `<meta name="description" content="${desc}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="mdstudio">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
 <meta property="og:url" content="${origin}/${slug}">
-<meta property="og:image" content="${origin}/assets/og/og-image.png">
+<meta property="og:image" content="${card}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${title}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${card}">
 `;
     // "<" is escaped so note text can never close this data block.
     const data = JSON.stringify({ slug, body, updated: Number(updated) || 0 }).replace(/</g, '\\u003c');
