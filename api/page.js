@@ -65,7 +65,9 @@ const message = (res, code, en, id) => html(res, code, shell({ title: 'mdstudio'
 module.exports = async (req, res) => {
   try {
     const slug = new URL(req.url, 'http://x').searchParams.get('slug') || '';
-    const [body, stored, updated] = n.validSlug(slug) ? await db.cmd('HMGET', n.K.note(slug), 'b', 't', 'm') : [];
+    const [body, stored, updated, taken] = n.validSlug(slug) ? await db.cmd('HMGET', n.K.note(slug), 'b', 't', 'm', 'x') : [];
+    // The takedown reason is for the owner and admin only.
+    if (body && taken) return message(res, 410, 'This note was taken down.', 'Catatan ini sudah diturunkan.');
     if (!body) return message(res, 404, 'This note does not exist.', 'Catatan ini tidak ada.');
     const title = esc(stored || slug), desc = esc(plain(body).slice(0, 160) || 'mdstudio note');
     const origin = esc(a.origin(req));

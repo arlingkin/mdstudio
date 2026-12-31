@@ -38,6 +38,7 @@
 .md-note td, .md-note th { border: 1px solid var(--line); padding: .3rem .6rem; }
 .note-act { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 [hidden] { display: none !important; }
+.note-card .note-down { color: #e5484d; }
 
 /* Public note page: header call-to-action, reading typography, arlingkin footer. */
 .bar .group a.btn.make { border-color: var(--link); color: var(--link); text-decoration: none; }

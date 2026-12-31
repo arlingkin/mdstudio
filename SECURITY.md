@@ -58,6 +58,7 @@ Good-faith research that follows this policy is welcome. Avoid privacy violation
 → **Isolated preview:** running a repository's `index.html` happens in a sandboxed iframe on `/sandbox/` with its own CSP (`default-src 'none'`, `connect-src 'none'`), so previewed code cannot call the network or reach the app.
 → **GitHub token:** kept only in `sessionStorage` for the current tab and sent only to `api.github.com`. Prefer a fine-grained token limited to one repository with Contents read/write.
 → **Google Drive sign-in:** OAuth with a `state` value and PKCE verifier. The refresh token is encrypted with AES-256-GCM and stored in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/auth`; access tokens are never stored by the server. State-changing auth endpoints require `POST` with a custom request header, and all `/api/*` responses are `no-store`.
+→ **Public notes admin:** account emails are stored AES-256-GCM encrypted and returned only to the session matching `NOTES_OWNER_EMAIL`. Every admin action is checked on the server, and mail recipients come from that store, never from the request.
 → **Local data:** drafts stay in the browser (IndexedDB). "Remove" in the file tree only removes a file from the workspace; it does not delete anything from GitHub, Drive or your device.
 → **Supply chain:** third-party scripts are vendored in `assets/vendor/` (no CDN at runtime), and Dependabot keeps GitHub Actions up to date.
 

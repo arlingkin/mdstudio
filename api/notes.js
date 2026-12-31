@@ -2,6 +2,7 @@
 const a = require('./_auth');
 const db = require('./_store');
 const n = require('./_notes');
+const admin = require('./_admin');
 const { K } = n;
 
 // KEYS: banned, mine, note. ARGV: uid, max, slug, title, body, now
@@ -19,15 +20,6 @@ local o = redis.call('HGET', KEYS[2], 'o')
 if not o then return 'missing' end
 if o ~= ARGV[1] then return 'forbidden' end
 redis.call('HSET', KEYS[2], 't', ARGV[2], 'b', ARGV[3], 'm', ARGV[4])
-return 'ok'`;
-// KEYS: note, reported, reporters. ARGV: uid, admin flag, slug, per-user key prefix
-const DELETE = `
-local o = redis.call('HGET', KEYS[1], 'o')
-if not o then return 'missing' end
-if o ~= ARGV[1] and ARGV[2] ~= '1' then return 'forbidden' end
-redis.call('DEL', KEYS[1], KEYS[3])
-redis.call('SREM', KEYS[2], ARGV[3])
-redis.call('SREM', ARGV[4] .. o, ARGV[3])
 return 'ok'`;
 
 const STATUS = { ok: 200, blocked: 403, forbidden: 403, limit: 403, missing: 404, taken: 409 };
@@ -55,16 +47,10 @@ const report = async (req, res, slug) => {
 const list = async (res, me) => {
   const slugs = await db.cmd('SMEMBERS', K.mine(me.id));
   // Only the first 400 bytes of each body leave Redis, enough for a preview.
-  const rows = await db.pipeline(slugs.map(s => ['EVAL', `local v = redis.call('HMGET', KEYS[1], 't', 'm', 'b') return {v[1], v[2], string.sub(v[3] or '', 1, 400)}`, 1, K.note(s)]));
-  const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]), excerpt: rows[i][2] })).sort((x, y) => y.updated - x.updated);
+  const rows = await db.pipeline(slugs.map(s => ['EVAL', `local v = redis.call('HMGET', KEYS[1], 't', 'm', 'b', 'x', 'xr') return {v[1], v[2], string.sub(v[3] or '', 1, 400), v[4], v[5]}`, 1, K.note(s)]));
+  const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]), excerpt: rows[i][2], taken: !!rows[i][3], reason: rows[i][4] || '' })).sort((x, y) => y.updated - x.updated);
   const blocked = !!await db.cmd('SISMEMBER', K.banned, me.id);
   a.send(res, 200, { notes, max: n.MAX_NOTES, admin: me.admin, blocked });
-};
-
-const adminData = async res => {
-  const [slugs, banned] = await db.pipeline([['SMEMBERS', K.reported], ['SMEMBERS', K.banned]]);
-  const counts = await db.pipeline(slugs.map(s => ['SCARD', K.reporters(s)]));
-  a.send(res, 200, { reports: slugs.map((slug, i) => ({ slug, count: counts[i] })).sort((x, y) => y.count - x.count), banned });
 };
 
 module.exports = async (req, res) => {
@@ -81,22 +67,7 @@ module.exports = async (req, res) => {
     if (!me) return bad(res, 'login', 401);
     if (action === 'list') return await list(res, me);
 
-    if (action === 'admin' || action === 'block' || action === 'unblock' || action === 'dismiss') {
-      if (!me.admin) return bad(res, 'forbidden', 403);
-      if (action === 'admin') return await adminData(res);
-      if (action === 'unblock') {
-        if (!/^[0-9a-f]{64}$/.test(b.id)) return bad(res, 'input');
-        await db.cmd('SREM', K.banned, b.id);
-      } else if (!n.validSlug(slug)) return bad(res, 'slug');
-      else if (action === 'dismiss') await db.pipeline([['SREM', K.reported, slug], ['DEL', K.reporters(slug)]]);
-      else {
-        const owner = await db.cmd('HGET', K.note(slug), 'o');
-        if (!owner) return bad(res, 'missing', 404);
-        if (n.isAdmin(owner)) return bad(res, 'forbidden', 403);
-        await db.cmd('SADD', K.banned, owner);
-      }
-      return a.send(res, 200, { ok: true });
-    }
+    if (admin.ACTIONS.has(action)) return me.admin ? await admin.handle(res, me, b) : bad(res, 'forbidden', 403);
 
     if (action === 'create') {
       const custom = typeof b.slug === 'string' && b.slug !== '';
@@ -127,7 +98,10 @@ module.exports = async (req, res) => {
       return reply(res, await db.run(UPDATE, [K.banned, K.note(slug)], [me.id, note.title, note.body, Date.now()]), { slug });
     }
     if (action === 'delete') {
-      return reply(res, await db.run(DELETE, [K.note(slug), K.reported, K.reporters(slug)], [me.id, me.admin ? '1' : '0', slug, K.mine('')]));
+      const owner = me.admin ? await db.cmd('HGET', K.note(slug), 'o') : null;
+      const result = await db.run(n.DELETE, [K.note(slug), K.reported, K.reporters(slug)], [me.id, me.admin ? '1' : '0', slug, K.mine('')]);
+      if (result === 'ok' && owner && owner !== me.id) await admin.log('delete', { slug, id: owner });
+      return reply(res, result);
     }
     bad(res, 'action');
   } catch (e) {

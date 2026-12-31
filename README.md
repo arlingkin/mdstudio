@@ -110,7 +110,16 @@ The app requests Drive access and stores the refresh token in an encrypted, HTTP
 
 ## Public notes
 
-`/notes` (email sign-in) publishes Markdown at `/your-link`. Uses the Google client and redirect URI above plus the Redis variables. Set `NOTES_OWNER_EMAIL` (admin) and, optionally and before the first sign-in, `NOTES_ID_SECRET` (account hashing; falls back to `COOKIE_KEY`, and changing it orphans accounts). A new root page or folder must be added to `RESERVED` in `api/_notes.js` and to the no-store pattern in `vercel.json`.
+`/notes` (email sign-in) publishes Markdown at `/your-link`. Uses the Google client and redirect URI above plus the Redis variables. Set `NOTES_OWNER_EMAIL` (admin) and, optionally and before the first sign-in, `NOTES_ID_SECRET` (account hashing; falls back to `COOKIE_KEY`, and changing it orphans accounts). The admin (signed in with `NOTES_OWNER_EMAIL`) gets a dashboard on `/notes`: accounts by email, takedown/restore, delete, block, erase account data and template emails. Addresses are stored encrypted with `COOKIE_KEY`; accounts appear by email after their next sign-in.
+
+Optional, for sending from the dashboard (otherwise it opens your mail app):
+
+| Variable | Purpose |
+| --- | --- |
+| `BREVO_API_KEY` | [Brevo](https://www.brevo.com) transactional email API key |
+| `MAIL_FROM` | Sender address verified in Brevo. Replies go to `NOTES_OWNER_EMAIL` |
+
+A new root page or folder must be added to `RESERVED` in `api/_notes.js` and to the no-store pattern in `vercel.json`.
 
 ## <img src="assets/icons/github.svg" width="22" alt=""> GitHub source
 

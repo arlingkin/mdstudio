@@ -74,10 +74,11 @@
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#files"/></svg><span>Public notes</span></h2>
 <ul>
 <li>Signing in at <a href="/notes">/notes</a> uses Google with the <code>openid email</code> scope only, separate from Google Drive access.</li>
-<li>We store a keyed one-way hash (HMAC) of your email, not the email itself. An encrypted cookie <code>ms_notes</code> keeps you signed in for 30 days.</li>
+<li>Accounts are identified by a keyed one-way hash (HMAC) of your email. We also store the email itself, encrypted, with your last sign-in time, so the admin can moderate notes and email you about them. An encrypted cookie <code>ms_notes</code> keeps you signed in for 30 days.</li>
+<li>Notices are sent through an email provider (Brevo) or the admin's own mail app. To have your stored email and notes erased, ask the admin.</li>
 <li>Note titles and text are stored in our key-value database (Upstash Redis) and are <b>public to anyone with the link</b>. Do not put secrets in them.</li>
 <li>Reports and rate limits keep a keyed hash of the reporter IP address or account, not the address itself.</li>
-<li>Delete a note at any time from /notes. The admin can remove notes and block accounts.</li>
+<li>Delete a note at any time from /notes. The admin can take down, restore or remove notes, block accounts and erase account data, and keeps a log of these actions.</li>
 <li>A note page shows when the note was last updated. It never shows who wrote it.</li>
 </ul></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#circle-help"/></svg><span>Contact and changes</span></h2>
@@ -118,10 +119,11 @@
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#files"/></svg><span>Catatan publik</span></h2>
 <ul>
 <li>Masuk di <a href="/notes">/notes</a> memakai Google dengan scope <code>openid email</code> saja, terpisah dari akses Google Drive.</li>
-<li>Kami menyimpan hash satu arah berkunci (HMAC) dari emailmu, bukan emailnya. Cookie terenkripsi <code>ms_notes</code> menjaga sesi selama 30 hari.</li>
+<li>Akun dikenali lewat hash satu arah berkunci (HMAC) dari emailmu. Emailnya juga kami simpan dalam bentuk terenkripsi, beserta waktu masuk terakhir, supaya admin bisa memoderasi catatan dan mengirimimu email soal itu. Cookie terenkripsi <code>ms_notes</code> menjaga sesi selama 30 hari.</li>
+<li>Pemberitahuan dikirim lewat penyedia email (Brevo) atau aplikasi email admin. Untuk menghapus email tersimpan dan catatanmu, mintalah ke admin.</li>
 <li>Judul dan isi catatan disimpan di database key-value kami (Upstash Redis) dan <b>bisa dibaca siapa pun yang punya link</b>. Jangan menaruh rahasia di dalamnya.</li>
 <li>Laporan dan pembatas frekuensi menyimpan hash berkunci dari alamat IP pelapor atau akun, bukan alamatnya.</li>
-<li>Catatan bisa dihapus kapan saja di /notes. Admin bisa menghapus catatan dan memblokir akun.</li>
+<li>Catatan bisa dihapus kapan saja di /notes. Admin bisa menurunkan, memulihkan, atau menghapus catatan, memblokir akun, dan menghapus data akun, serta menyimpan riwayat tindakan itu.</li>
 <li>Halaman catatan menampilkan tanggal terakhir diperbarui. Penulisnya tidak pernah ditampilkan.</li>
 </ul></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#circle-help"/></svg><span>Kontak dan perubahan</span></h2>

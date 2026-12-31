@@ -1,12 +1,13 @@
-// /notes: sign in, create/edit/delete own notes, admin moderation. The server enforces every rule; this is UI only.
+// /notes: sign in, create/edit/delete own notes. The admin dashboard lives in notes-admin.js (loaded first).
+// The server enforces every rule; this is UI only.
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
 const MAX_BYTES = 50 * 1024;
 const T = {
-  en: { login: 'Sign in with Google', intro: 'Sign in with your email to publish Markdown notes. Anyone with the link can read them.', failed: 'Sign-in failed. Please try again.', title: 'Title (optional)', slug: 'Link (empty = random)', body: 'Markdown', create: 'Publish', save: 'Save changes', cancel: 'Cancel', mine: 'My notes', none: 'No notes yet.', edit: 'Edit', del: 'Delete', open: 'Open', copy: 'Copy link', preview: 'Preview', bold: 'Bold', italic: 'Italic', heading: 'Heading', quote: 'Quote', ul: 'Bullet list', ol: 'Numbered list', task: 'Task list', code: 'Code', link: 'Link', image: 'Image', table: 'Table', logout: 'Sign out', confirm: 'Tap again to delete', saved: 'Saved:', reports: 'Reports', banned: 'Blocked accounts', block: 'Block owner', unblock: 'Unblock', dismiss: 'Dismiss', done: 'Done.',
+  en: { login: 'Sign in with Google', intro: 'Sign in with your email to publish Markdown notes. Anyone with the link can read them.', failed: 'Sign-in failed. Please try again.', title: 'Title (optional)', slug: 'Link (empty = random)', body: 'Markdown', create: 'Publish', save: 'Save changes', cancel: 'Cancel', mine: 'My notes', none: 'No notes yet.', edit: 'Edit', del: 'Delete', open: 'Open', copy: 'Copy link', preview: 'Preview', bold: 'Bold', italic: 'Italic', heading: 'Heading', quote: 'Quote', ul: 'Bullet list', ol: 'Numbered list', task: 'Task list', code: 'Code', link: 'Link', image: 'Image', table: 'Table', logout: 'Sign out', confirm: 'Tap again to delete', saved: 'Saved:', done: 'Done.', down: 'Taken down',
     e_taken: 'That link is already in use.', e_slug: 'Invalid or reserved link (3–40 of a-z, 0-9, -).', e_limit: 'You reached 20 notes.', e_big: 'Note is larger than 50 KB.', e_empty: 'The note is empty.', e_rate: 'Too many attempts. Wait a while.', e_blocked: 'This account is blocked.', e_forbidden: 'Not allowed.', e_missing: 'Note not found.', e_login: 'Please sign in again.', e_fail: 'Something went wrong. Try again.' },
-  id: { login: 'Masuk dengan Google', intro: 'Masuk dengan email untuk menerbitkan catatan Markdown. Siapa pun yang punya link bisa membacanya.', failed: 'Gagal masuk. Coba lagi.', title: 'Judul (opsional)', slug: 'Link (kosong = acak)', body: 'Markdown', create: 'Terbitkan', save: 'Simpan perubahan', cancel: 'Batal', mine: 'Catatan saya', none: 'Belum ada catatan.', edit: 'Edit', del: 'Hapus', open: 'Buka', copy: 'Salin link', preview: 'Pratinjau', bold: 'Tebal', italic: 'Miring', heading: 'Judul', quote: 'Kutipan', ul: 'Daftar', ol: 'Daftar bernomor', task: 'Daftar tugas', code: 'Kode', link: 'Link', image: 'Gambar', table: 'Tabel', logout: 'Keluar', confirm: 'Ketuk lagi untuk menghapus', saved: 'Tersimpan:', reports: 'Laporan', banned: 'Akun diblokir', block: 'Blokir pemilik', unblock: 'Buka blokir', dismiss: 'Abaikan', done: 'Selesai.',
+  id: { login: 'Masuk dengan Google', intro: 'Masuk dengan email untuk menerbitkan catatan Markdown. Siapa pun yang punya link bisa membacanya.', failed: 'Gagal masuk. Coba lagi.', title: 'Judul (opsional)', slug: 'Link (kosong = acak)', body: 'Markdown', create: 'Terbitkan', save: 'Simpan perubahan', cancel: 'Batal', mine: 'Catatan saya', none: 'Belum ada catatan.', edit: 'Edit', del: 'Hapus', open: 'Buka', copy: 'Salin link', preview: 'Pratinjau', bold: 'Tebal', italic: 'Miring', heading: 'Judul', quote: 'Kutipan', ul: 'Daftar', ol: 'Daftar bernomor', task: 'Daftar tugas', code: 'Kode', link: 'Link', image: 'Gambar', table: 'Tabel', logout: 'Keluar', confirm: 'Ketuk lagi untuk menghapus', saved: 'Tersimpan:', done: 'Selesai.', down: 'Diturunkan',
     e_taken: 'Link itu sudah terpakai.', e_slug: 'Link tidak valid atau dicadangkan (3–40 huruf a-z, 0-9, -).', e_limit: 'Sudah mencapai 20 catatan.', e_big: 'Catatan lebih dari 50 KB.', e_empty: 'Catatan masih kosong.', e_rate: 'Terlalu sering. Tunggu sebentar.', e_blocked: 'Akun ini diblokir.', e_forbidden: 'Tidak diizinkan.', e_missing: 'Catatan tidak ditemukan.', e_login: 'Silakan masuk lagi.', e_fail: 'Terjadi kesalahan. Coba lagi.' }
 };
 const t = k => T[document.documentElement.lang === 'id' ? 'id' : 'en'][k];
@@ -41,11 +42,6 @@ const copyLink = slug => async b => {
   catch (e) { console.warn('copy failed', e.message); say('e_fail'); }
 };
 const buttons = list => { const box = document.createElement('span'); box.className = 'note-btns'; box.append(...list); return box; };
-const row = (slug, label, list) => {
-  const li = document.createElement('li'), a = document.createElement('a');
-  a.href = '/' + slug; a.textContent = label; li.append(a, buttons(list));
-  return li;
-};
 const plain = md => md.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^#{1,6}\s.*$/m, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>|[#>|*_`~]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
 const card = n => {
   const li = document.createElement('li'), main = document.createElement('a'), title = document.createElement('strong'), text = document.createElement('p'), foot = document.createElement('div'), meta = document.createElement('small');
@@ -54,6 +50,11 @@ const card = n => {
   const date = window.noteDate(n.updated);
   meta.textContent = '/' + n.slug + (date ? ', ' + date : '');
   main.append(title, text, meta);
+  if (n.taken) {
+    const down = document.createElement('small');
+    down.className = 'note-down'; down.textContent = t('down') + (n.reason ? ': ' + n.reason : '');
+    main.append(down);
+  }
   const open = document.createElement('a');
   open.className = 'btn ib'; open.href = '/' + n.slug; open.target = '_blank'; open.rel = 'noopener'; open.append(icon('eye')); tip(open, t('open'));
   foot.className = 'note-foot';
@@ -90,7 +91,6 @@ const edit = async slug => {
   if (r.error) return say('e_' + r.error);
   editing = slug; $('title').value = r.title || ''; $('slug').value = slug; $('slug').disabled = true; $('body').value = r.body; preview(false); size(); labels(); $('form').scrollIntoView();
 };
-const moderate = async (action, extra) => { const r = await api(action, extra); say(r.error ? 'e_' + r.error : 'done'); await load(); };
 
 const labels = () => {
   document.querySelectorAll('[data-k]').forEach(x => { x.textContent = t(x.dataset.k); });
@@ -107,11 +107,7 @@ const paint = () => {
   $('count').textContent = data.notes.length + ' / ' + data.max;
   $('list').replaceChildren(...data.notes.map(card));
   $('none').hidden = data.notes.length > 0;
-  $('admin').hidden = !data.admin;
-  if (!data.admin) return;
-  $('reports').replaceChildren(...data.reports.map(x => row(x.slug, '/' + x.slug + ' (' + x.count + ')', [
-    button('trash-2', 'del', confirmed(() => remove(x.slug))), button('lock', 'block', confirmed(() => moderate('block', { slug: x.slug }))), button('check', 'dismiss', () => moderate('dismiss', { slug: x.slug }))])));
-  $('banned').replaceChildren(...data.banned.map(id => { const li = document.createElement('li'), s = document.createElement('code'); s.textContent = id.slice(0, 12); li.append(s, button('lock-open', 'unblock', () => moderate('unblock', { id }))); return li; }));
+  window.notesAdmin.paint();
 };
 const load = async () => {
   const r = await api('list');
@@ -119,10 +115,10 @@ const load = async () => {
   $('out').hidden = !signedOut;
   $('in').hidden = !!r.error;
   if (r.error) { data = null; if (!signedOut) say('e_' + r.error); return; }
-  data = { ...r, reports: [], banned: [] };
-  if (r.admin) { const ad = await api('admin'); if (!ad.error) Object.assign(data, ad); }
+  data = r;
   if (r.blocked) say('e_blocked');
   paint();
+  window.notesAdmin.show(r.admin, { api, icon, tip, reload: load });
 };
 
 $('form').addEventListener('submit', async e => {

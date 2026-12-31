@@ -1,5 +1,5 @@
 // Public notes: identity, session and Redis data rules. All limits are enforced here, atomically, via Lua.
-// Accounts are stored only as HMAC(email); the raw email is never persisted or returned.
+// Accounts are keyed by HMAC(email). The email itself is kept only AES-GCM sealed, for the admin dashboard.
 const c = require('node:crypto');
 const a = require('./_auth');
 const db = require('./_store');
@@ -12,6 +12,7 @@ const RESERVED = new Set(['api', 'assets', 'sandbox', 'tools', 'notes', 'guide',
 const P = 'notes:v1:';
 const K = {
   banned: P + 'banned', reported: P + 'reported',
+  emails: P + 'emails', seen: P + 'seen', log: P + 'log',
   mine: id => P + 'u:' + id, note: s => P + 'n:' + s, reporters: s => P + 'rep:' + s, rate: (w, id) => P + 'rl:' + w + ':' + id
 };
 const validSlug = s => typeof s === 'string' && SLUG.test(s) && !RESERVED.has(s);
@@ -26,6 +27,23 @@ const hmac = v => c.createHmac('sha256', secret()).update('notes:' + v).digest('
 const userId = email => hmac('user:' + String(email).trim().toLowerCase());
 const isAdmin = id => !!process.env.NOTES_OWNER_EMAIL && id === userId(process.env.NOTES_OWNER_EMAIL);
 
+// KEYS: note, reported, reporters. ARGV: uid, admin flag, slug, per-user key prefix
+const DELETE = `
+local o = redis.call('HGET', KEYS[1], 'o')
+if not o then return 'missing' end
+if o ~= ARGV[1] and ARGV[2] ~= '1' then return 'forbidden' end
+redis.call('DEL', KEYS[1], KEYS[3])
+redis.call('SREM', KEYS[2], ARGV[3])
+redis.call('SREM', ARGV[4] .. o, ARGV[3])
+return 'ok'`;
+
+/** Keeps the sealed address for moderation mail. Sign-in still succeeds if the store is down. */
+const remember = async (id, email) => {
+  try {
+    await db.pipeline([['HSET', K.emails, id, a.seal(String(email).trim().toLowerCase())], ['HSET', K.seen, id, Date.now()]]);
+  } catch (e) { console.error('notes login: email not recorded:', e.message); }
+};
+
 const cookie = (value, age) => a.cookie(SESSION, value, { path: '/api', age });
 
 /** Finishes the Google sign-in for notes. The ID token comes straight from Google's token endpoint over TLS. */
@@ -38,6 +56,7 @@ const login = async (res, idToken) => {
   if (valid) {
     const id = userId(p.email);
     const session = a.seal(JSON.stringify({ k: 'notes', id: userId(p.email), exp: Date.now() + SESSION_SECONDS * 1000 }));
+    await remember(id, p.email);
     res.setHeader('Set-Cookie', [a.cookie('ms_oauth', ''), cookie(session, SESSION_SECONDS)]);
     to = '/notes';
   }
@@ -60,4 +79,4 @@ const allow = async (what, who, max, seconds) => (await db.run(
   `local n = redis.call('INCR', KEYS[1]) if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return n`,
   [K.rate(what, who)], [seconds])) <= max;
 
-module.exports = { MAX_NOTES, MAX_BYTES, MAX_TITLE, K, validSlug, randomSlug, hmac, userId, isAdmin, login, session, cookie, allow };
+module.exports = { MAX_NOTES, MAX_BYTES, MAX_TITLE, DELETE, K, validSlug, randomSlug, hmac, userId, isAdmin, login, session, cookie, allow };

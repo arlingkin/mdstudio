@@ -15,11 +15,13 @@
 <link rel="stylesheet" href="/assets/css/legal.css">
 <link rel="stylesheet" href="/assets/css/hljs.css">
 <link rel="stylesheet" href="/assets/css/notes.css">
+<link rel="stylesheet" href="/assets/css/notes-admin.css">
 <script defer src="/assets/js/legal.js"></script>
 <script defer src="/assets/vendor/marked.umd.js"></script>
 <script defer src="/assets/vendor/purify.min.js"></script>
 <script defer src="/assets/vendor/highlight.min.js"></script>
 <script defer src="/assets/js/md-render.js"></script>
+<script defer src="/assets/js/notes-admin.js"></script>
 <script defer src="/assets/js/notes.js"></script>
 </head>
 <body>
@@ -48,10 +50,39 @@
 </div>
 <div class="notes-row"><button class="btn ib primary" id="submit"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#rocket"/></svg></button><button class="btn ib" type="button" id="cancel" data-tip="cancel" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button><small id="size"></small></div>
 </form></section>
+<section class="l-sec adm" id="admin" hidden>
+<h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#sliders"/></svg><span data-a="dash"></span><button class="btn ib" type="button" id="a-refresh" data-atip="refresh"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#refresh-cw"/></svg></button></h2>
+<div class="a-stats" id="a-stats"></div>
+<label class="n-field"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#search"/></svg><input id="a-q" type="search" autocomplete="off" data-aph="search"></label>
+<div class="a-filters" id="a-filters" role="group"><button class="btn" type="button" data-f="all" data-a="f_all" aria-pressed="true"></button><button class="btn" type="button" data-f="reported" data-a="f_reported" aria-pressed="false"></button><button class="btn" type="button" data-f="down" data-a="f_down" aria-pressed="false"></button><button class="btn" type="button" data-f="blocked" data-a="f_blocked" aria-pressed="false"></button></div>
+<p id="a-msg" role="status"></p>
+<div id="a-list"></div>
+<p><button class="btn" type="button" id="a-more" data-a="more" hidden></button></p>
+<details class="a-log"><summary data-a="log"></summary><div id="a-log"></div></details>
+</section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#files"/></svg><span data-k="mine"></span> <small id="count"></small></h2><p id="none" data-k="none" hidden></p><ul class="note-grid" id="list"></ul></section>
-<div id="admin" hidden><section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#message-square-warning"/></svg><span data-k="reports"></span></h2><ul class="note-list" id="reports"></ul></section><section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#lock"/></svg><span data-k="banned"></span></h2><ul class="note-list" id="banned"></ul></section></div>
 <p><button class="btn ib" type="button" id="logout" data-tip="logout"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#log-out"/></svg></button></p>
 </div>
+<dialog class="a-dlg" id="d-take" aria-labelledby="d-take-h">
+<div class="a-head"><h2 id="d-take-h" data-a="takedown"></h2><form method="dialog"><button class="btn ib" data-atip="close" value="close"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button></form></div>
+<p><code id="k-slug"></code></p>
+<label><span data-a="reason"></span><textarea id="k-reason" maxlength="300" rows="3"></textarea></label>
+<p class="a-msg" id="k-msg" role="status"></p>
+<div class="a-row"><button class="btn" type="button" id="k-only" data-a="takeOnly"></button><button class="btn danger" type="button" id="k-mail" data-a="takeMail"></button></div>
+</dialog>
+<dialog class="a-dlg" id="d-mail" aria-labelledby="d-mail-h">
+<div class="a-head"><h2 id="d-mail-h" data-a="compose"></h2><form method="dialog"><button class="btn ib" data-atip="close" value="close"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button></form></div>
+<p><code id="m-to"></code></p>
+<div class="a-row"><label><span data-a="template"></span><select id="m-tpl"></select></label><label><span data-a="language"></span><select id="m-lang"><option value="id">Indonesia</option><option value="en">English</option></select></label></div>
+<label><span data-a="subject"></span><input id="m-subject" maxlength="150" autocomplete="off"></label>
+<label><span data-a="message"></span><textarea id="m-body" maxlength="5000" rows="10"></textarea></label>
+<p class="a-msg" id="m-msg" role="status"></p>
+<div class="a-row"><a class="btn" id="m-app" data-a="mailApp"></a><button class="btn primary" type="button" id="m-send" data-a="send"></button></div>
+</dialog>
+<dialog class="a-dlg wide" id="d-view" aria-labelledby="v-title">
+<div class="a-head"><h2 id="v-title"></h2><form method="dialog"><button class="btn ib" data-atip="close" value="close"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button></form></div>
+<div class="md-note" id="v-body"></div>
+</dialog>
 </div></main>
 <footer class="legal-foot"><div class="lf-in">
   <div class="lf-meta">
