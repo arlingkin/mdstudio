@@ -55,8 +55,9 @@ const report = async (req, res, slug) => {
 
 const list = async (res, me) => {
   const slugs = await db.cmd('SMEMBERS', K.mine(me.id));
-  const rows = await db.pipeline(slugs.map(s => ['HMGET', K.note(s), 't', 'm']));
-  const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]) })).sort((x, y) => y.updated - x.updated);
+  // Only the first 400 bytes of each body leave Redis, enough for a preview.
+  const rows = await db.pipeline(slugs.map(s => ['EVAL', `local v = redis.call('HMGET', KEYS[1], 't', 'm', 'b') return {v[1], v[2], string.sub(v[3] or '', 1, 400)}`, 1, K.note(s)]));
+  const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]), excerpt: rows[i][2] })).sort((x, y) => y.updated - x.updated);
   const blocked = !!await db.cmd('SISMEMBER', K.banned, me.id);
   a.send(res, 200, { notes, max: n.MAX_NOTES, admin: me.admin, blocked });
 };

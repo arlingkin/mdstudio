@@ -33,6 +33,7 @@
 <script defer src="/assets/js/github.js"></script>
 <script defer src="/assets/js/ui.js"></script>
 <script defer src="/assets/js/driveutil.js"></script>
+<script defer src="/assets/js/notes-side.js"></script>
 <script defer src="/assets/js/visits.js"></script>
 </head>
 <body>
@@ -111,6 +112,10 @@
         <div class="gh-row"><input class="field" id="gh-tokin" type="password" autocomplete="off" spellcheck="false" data-i18n-label="gh.token"><button class="btn" type="button" id="gh-tokset" data-i18n="gh.tokset"></button></div>
       </details>
       <div class="side-h" id="gh-rate"></div>
+    </div>
+    <div id="nwrap" class="fold">
+      <div class="side-h"><button class="dx-title" type="button" id="n-fold" aria-expanded="false" aria-controls="n-box"><svg class="ic dx-chev" aria-hidden="true"><use href="/assets/icons/sprite.svg#chevron-down"/></svg><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#file-text"/></svg><span>Notes</span></button><a class="btn" id="n-page" href="/notes" title="/notes" aria-label="/notes"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#arrow-right"/></svg></a></div>
+      <div id="n-box"></div>
     </div>
   </div>
   <footer class="side-foot">
