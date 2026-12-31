@@ -9,6 +9,9 @@ const T = {
 };
 const t = k => T[document.documentElement.lang === 'id' ? 'id' : 'en'][k];
 let state = 'load', notes = [], busy = false;
+const mail = document.getElementById('n-mail');
+// Shown in the header whether the section is folded or not.
+const account = email => { mail.textContent = mail.title = email || ''; mail.hidden = !email; };
 const MOTION_MS = 230, EASE = 'cubic-bezier(.22,.61,.36,1)', still = window.matchMedia('(prefers-reduced-motion: reduce)');
 let sliding;
 // Animates the Notes box from its old height to whatever `change` produces (0 when `to` is given).
@@ -110,9 +113,17 @@ async function load() {
   busy = true; state = 'load'; paint();
   try {
     const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'mdstudio' }, body: '{"action":"list"}', signal: AbortSignal.timeout(10000) });
-    if (r.ok) { notes = (await r.json()).notes; state = 'ok'; } else state = r.status === 401 ? 'out' : 'fail';
+    if (r.ok) { const j = await r.json(); notes = j.notes; account(j.email); state = 'ok'; }
+    else { state = r.status === 401 ? 'out' : 'fail'; if (state === 'out') account(''); }
   } catch (e) { console.warn('notes list failed', e.message); state = 'fail'; }
   busy = false; paint();
+}
+// Folded on startup: fetch only the address, not the note list.
+async function who() {
+  try {
+    const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'mdstudio' }, body: '{"action":"me"}', signal: AbortSignal.timeout(10000) });
+    if (r.ok) account((await r.json()).email);
+  } catch (e) { console.warn('notes account failed', e.message); }
 }
 const setOpen = open => {
   fold.setAttribute('aria-expanded', String(open));
@@ -125,5 +136,5 @@ new MutationObserver(paint).observe(document.documentElement, { attributeFilter:
 paint();
 let saved = false;
 try { saved = localStorage.getItem('mdstudio-nopen') === '1'; } catch {}
-if (saved) setOpen(true);
+if (saved) setOpen(true); else who();
 })();

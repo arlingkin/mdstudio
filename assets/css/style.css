@@ -639,3 +639,5 @@ a.n-embed { display: block; margin: 1rem 0; padding: .8rem 1rem; border: 1px sol
 .n-view-url { font: 12px var(--font-mono); color: var(--link); }
 .n-view-b { min-height: 0; width: 100%; box-sizing: border-box; overflow: auto; padding: 1rem; }
 .n-go { flex: 1; justify-content: center; text-decoration: none; }
+#n-mail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; text-transform: none; letter-spacing: 0; font: 11px var(--font-mono); color: var(--faint); }
+#n-mail[hidden] { display: none; }

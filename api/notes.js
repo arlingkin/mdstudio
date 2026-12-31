@@ -44,13 +44,16 @@ const report = async (req, res, slug) => {
   a.send(res, 200, { ok: true });
 };
 
+// The signed-in address, so the sidebar can show which account Notes uses (it can differ from Drive's).
+const emailOf = async me => a.open(await db.cmd('HGET', K.emails, me.id) || '') || '';
+
 const list = async (res, me) => {
   const slugs = await db.cmd('SMEMBERS', K.mine(me.id));
   // Only the first 400 bytes of each body leave Redis, enough for a preview.
   const rows = await db.pipeline(slugs.map(s => ['EVAL', `local v = redis.call('HMGET', KEYS[1], 't', 'm', 'b', 'x', 'xr') return {v[1], v[2], string.sub(v[3] or '', 1, 400), v[4], v[5]}`, 1, K.note(s)]));
   const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]), excerpt: rows[i][2], taken: !!rows[i][3], reason: rows[i][4] || '' })).sort((x, y) => y.updated - x.updated);
   const blocked = !!await db.cmd('SISMEMBER', K.banned, me.id);
-  a.send(res, 200, { notes, max: n.MAX_NOTES, admin: me.admin, blocked });
+  a.send(res, 200, { notes, max: n.MAX_NOTES, admin: me.admin, blocked, email: await emailOf(me) });
 };
 
 module.exports = async (req, res) => {
@@ -66,6 +69,7 @@ module.exports = async (req, res) => {
     const me = n.session(req);
     if (!me) return bad(res, 'login', 401);
     if (action === 'list') return await list(res, me);
+    if (action === 'me') return a.send(res, 200, { email: await emailOf(me) });
 
     if (admin.ACTIONS.has(action)) return me.admin ? await admin.handle(res, me, b) : bad(res, 'forbidden', 403);
 
