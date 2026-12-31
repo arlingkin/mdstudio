@@ -108,6 +108,10 @@ https://<your-domain>/api/auth/callback
 
 The app requests Drive access and stores the refresh token in an encrypted, HTTP-only cookie.
 
+## Public notes
+
+`/notes` (email sign-in) publishes Markdown at `/your-link`. Uses the Google client and redirect URI above plus the Redis variables. Set `NOTES_OWNER_EMAIL` (admin) and, optionally and before the first sign-in, `NOTES_ID_SECRET` (account hashing; falls back to `COOKIE_KEY`, and changing it orphans accounts). A new root page or folder must be added to `RESERVED` in `api/_notes.js` and to the no-store pattern in `vercel.json`.
+
 ## <img src="assets/icons/github.svg" width="22" alt=""> GitHub source
 
 Paste `user/repo`, `github.com/user/repo`, or a `/tree/<branch>/<path>` or `/blob/<branch>/<path>` link.

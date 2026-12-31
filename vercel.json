@@ -69,6 +69,21 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/((?!guide$|privacy$|terms$|drive$|notes$)[a-z0-9-]{3,40})",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/:slug([a-z0-9-]{3,40})",
+      "destination": "/api/page?slug=:slug"
     }
   ]
 }

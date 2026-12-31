@@ -18,7 +18,7 @@ const open = s => {
   } catch { return null; }
 };
 const parse = h => Object.fromEntries((h || '').split(/;\s*/).filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
-const cookie = (n, v, o = {}) => `${n}=${v}; Path=/api/auth; HttpOnly; Secure; SameSite=${o.lax ? 'Lax' : 'Strict'}; Max-Age=${o.age ?? 0}`;
+const cookie = (n, v, o = {}) => `${n}=${v}; Path=${o.path || '/api/auth'}; HttpOnly; Secure; SameSite=${o.lax ? 'Lax' : 'Strict'}; Max-Age=${o.age ?? 0}`;
 const origin = req => process.env.APP_ORIGIN || `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
 const send = (res, code, body) => {
   res.statusCode = code;

@@ -1,11 +1,13 @@
 'use strict';
 // Offline shell: precache core files, then stale-while-revalidate for same-origin GETs.
-const V = 'mdstudio-v33';
+const V = 'mdstudio-v34';
 const CORE = ['/', '/guide', '/privacy', '/terms', '/drive', '/assets/css/drive.css', '/assets/js/drive.js', '/site.webmanifest', '/favicon.ico', '/assets/css/tailwind.css', '/assets/css/style.css', '/assets/css/hljs.css', '/assets/css/legal.css', '/assets/css/guide.css',
   '/assets/js/i18n.js', '/assets/js/app.js', '/assets/js/github.js', '/assets/js/ui.js', '/assets/js/driveutil.js', '/assets/js/visits.js', '/assets/js/legal.js',
   '/assets/vendor/marked.umd.js', '/assets/vendor/purify.min.js', '/assets/vendor/highlight.min.js',
   '/assets/icons/sprite.svg', '/assets/icons/favicon.svg', '/assets/icons/logo.svg',
   '/assets/icons/icon-192.png', '/assets/icons/icon-512.png', '/assets/icons/apple-touch-icon.png'];
+// Only these pages are stored; public notes and /notes always go to the network.
+const PAGES = ['/', '/guide', '/privacy', '/terms', '/drive'];
 const good = r => r && r.ok && r.type === 'basic' && !r.redirected;
 
 self.addEventListener('install', e => {
@@ -20,6 +22,7 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin || r.headers.has('range')) return;
   if (/^\/(api|sandbox)\//.test(u.pathname) || u.pathname === '/sw.js') return;
+  if (r.mode === 'navigate' && !PAGES.includes(u.pathname)) return;
   e.respondWith(r.mode === 'navigate' ? nav(e, r, u) : swr(e, r));
 });
 

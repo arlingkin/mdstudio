@@ -41,7 +41,7 @@
 <main class="legal"><div class="legal-in">
 <div data-l="en">
 <h1><svg class="ic ic-l" aria-hidden="true"><use href="/assets/icons/sprite.svg#shield-check"/></svg>Privacy Policy</h1>
-<p class="meta"><a href="/">mdstudio</a> · Effective 2026-11-10</p>
+<p class="meta"><a href="/">mdstudio</a> · Effective 2026-12-31</p>
 <p class="lead">mdstudio is a personal, static Markdown editor and previewer. It can open files from your device, Google Drive, and public GitHub repositories. This page explains what data the app touches and what it does with it.</p>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#google-drive"/></svg><span>Google user data</span></h2>
 <ul>
@@ -64,19 +64,27 @@
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#link"/></svg><span>Images and external links</span></h2>
 <p>Markdown can embed images by https URL, including CDNs, badges, charts and GIFs. When such a document is previewed, your browser requests the image directly from that host, which can see your IP address and user agent. mdstudio sends no referrer with these requests. Relative image paths are resolved locally from your workspace and are never sent anywhere. The <i>preview site</i> sandbox may also load https images.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#globe"/></svg><span>Server and hosting</span></h2>
-<p>The app is hosted on Vercel, which may keep standard request logs (such as IP address and user agent). We run no analytics and no advertising. The only data we store is a visitor counter: your browser sends a hash of coarse device traits (OS family, screen size, CPU cores, touch points, time zone, language), which the server turns into a salted one-way hash and keeps in a small key-value store to count unique devices. It cannot be reversed into those traits and is not linked to your Google account, files, or IP address.</p></section>
+<p>The app is hosted on Vercel, which may keep standard request logs (such as IP address and user agent). We run no analytics and no advertising. Besides public notes (above), we store a visitor counter: your browser sends a hash of coarse device traits (OS family, screen size, CPU cores, touch points, time zone, language), which the server turns into a salted one-way hash and keeps in a small key-value store to count unique devices. It cannot be reversed into those traits and is not linked to your Google account, files, or IP address.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#lock"/></svg><span>Your control</span></h2>
 <ul>
 <li>Use logout in the app to revoke the Google token and delete the cookie.</li>
 <li>Revoke access any time at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</li>
 <li>Clear site data in your browser to remove IndexedDB, localStorage, and sessionStorage.</li>
 </ul></section>
+<section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#files"/></svg><span>Public notes</span></h2>
+<ul>
+<li>Signing in at <a href="/notes">/notes</a> uses Google with the <code>openid email</code> scope only, separate from Google Drive access.</li>
+<li>We store a keyed one-way hash (HMAC) of your email, not the email itself. An encrypted cookie <code>ms_notes</code> keeps you signed in for 30 days.</li>
+<li>Note titles and text are stored in our key-value database (Upstash Redis) and are <b>public to anyone with the link</b>. Do not put secrets in them.</li>
+<li>Reports and rate limits keep a keyed hash of the reporter IP address or account, not the address itself.</li>
+<li>Delete a note at any time from /notes. The admin can remove notes and block accounts. A blocked or used creator slot is kept.</li>
+</ul></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#circle-help"/></svg><span>Contact and changes</span></h2>
 <p>Questions or requests: open an issue at <a href="https://github.com/arlingkin/mdstudio/issues" rel="noopener">github.com/arlingkin/mdstudio/issues</a>. This policy may change; the effective date above will be updated.</p></section>
 </div>
 <div data-l="id">
 <h1><svg class="ic ic-l" aria-hidden="true"><use href="/assets/icons/sprite.svg#shield-check"/></svg>Kebijakan Privasi</h1>
-<p class="meta"><a href="/">mdstudio</a> · Berlaku 2026-11-10</p>
+<p class="meta"><a href="/">mdstudio</a> · Berlaku 2026-12-31</p>
 <p class="lead">mdstudio adalah editor dan pratinjau Markdown statis untuk penggunaan pribadi. Aplikasi bisa membuka file dari perangkatmu, Google Drive, dan repositori GitHub publik. Halaman ini menjelaskan data apa yang disentuh aplikasi dan bagaimana dipakai.</p>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#google-drive"/></svg><span>Data pengguna Google</span></h2>
 <ul>
@@ -99,12 +107,20 @@
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#link"/></svg><span>Gambar dan tautan eksternal</span></h2>
 <p>Markdown bisa menyematkan gambar lewat URL https, termasuk CDN, badge, grafik, dan GIF. Saat dokumen seperti itu dipratinjau, browsermu meminta gambar langsung ke host tersebut, yang bisa melihat alamat IP dan user agent-mu. mdstudio tidak mengirim referrer pada permintaan ini. Path gambar relatif diselesaikan secara lokal dari workspace-mu dan tidak pernah dikirim ke mana pun. Sandbox <i>pratinjau situs</i> juga bisa memuat gambar https.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#globe"/></svg><span>Server dan hosting</span></h2>
-<p>Aplikasi di-host di Vercel, yang bisa menyimpan log request standar (misalnya alamat IP dan user agent). Kami tidak menjalankan analitik maupun iklan. Satu-satunya data yang kami simpan adalah penghitung pengunjung: browsermu mengirim hash dari ciri perangkat yang kasar (keluarga OS, ukuran layar, jumlah core CPU, titik sentuh, zona waktu, bahasa), lalu server mengubahnya menjadi hash satu arah ber-salt dan menyimpannya di penyimpanan key-value kecil untuk menghitung perangkat unik. Hash itu tidak bisa dikembalikan ke ciri tersebut dan tidak dikaitkan dengan akun Google, berkas, atau alamat IP.</p></section>
+<p>Aplikasi di-host di Vercel, yang bisa menyimpan log request standar (misalnya alamat IP dan user agent). Kami tidak menjalankan analitik maupun iklan. Selain catatan publik (di atas), kami menyimpan penghitung pengunjung: browsermu mengirim hash dari ciri perangkat yang kasar (keluarga OS, ukuran layar, jumlah core CPU, titik sentuh, zona waktu, bahasa), lalu server mengubahnya menjadi hash satu arah ber-salt dan menyimpannya di penyimpanan key-value kecil untuk menghitung perangkat unik. Hash itu tidak bisa dikembalikan ke ciri tersebut dan tidak dikaitkan dengan akun Google, berkas, atau alamat IP.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#lock"/></svg><span>Kendalimu</span></h2>
 <ul>
 <li>Pakai logout di aplikasi untuk mencabut token Google dan menghapus cookie.</li>
 <li>Cabut akses kapan saja di <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</li>
 <li>Hapus data situs di browser untuk membersihkan IndexedDB, localStorage, dan sessionStorage.</li>
+</ul></section>
+<section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#files"/></svg><span>Catatan publik</span></h2>
+<ul>
+<li>Masuk di <a href="/notes">/notes</a> memakai Google dengan scope <code>openid email</code> saja, terpisah dari akses Google Drive.</li>
+<li>Kami menyimpan hash satu arah berkunci (HMAC) dari emailmu, bukan emailnya. Cookie terenkripsi <code>ms_notes</code> menjaga sesi selama 30 hari.</li>
+<li>Judul dan isi catatan disimpan di database key-value kami (Upstash Redis) dan <b>bisa dibaca siapa pun yang punya link</b>. Jangan menaruh rahasia di dalamnya.</li>
+<li>Laporan dan pembatas frekuensi menyimpan hash berkunci dari alamat IP pelapor atau akun, bukan alamatnya.</li>
+<li>Catatan bisa dihapus kapan saja di /notes. Admin bisa menghapus catatan dan memblokir akun. Slot pembuat yang sudah terpakai tetap tercatat.</li>
 </ul></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#circle-help"/></svg><span>Kontak dan perubahan</span></h2>
 <p>Pertanyaan atau permintaan: buka issue di <a href="https://github.com/arlingkin/mdstudio/issues" rel="noopener">github.com/arlingkin/mdstudio/issues</a>. Kebijakan ini bisa berubah; tanggal berlaku di atas akan diperbarui.</p></section>

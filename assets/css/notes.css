@@ -1,0 +1,16 @@
+/* Notes manager and public note page; extends legal.css with the same theme tokens. */
+.notes-form { display: grid; gap: .6rem; }
+.notes-form input, .notes-form textarea { width: 100%; min-width: 0; box-sizing: border-box; font: 16px/1.5 var(--font-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .75rem; }
+.notes-form textarea { min-height: 45vh; resize: vertical; }
+.notes-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.notes-row small { margin-left: auto; color: var(--faint); font-family: var(--font-mono); }
+.notes-row small.over { color: #e5484d; font-weight: 700; }
+.legal .note-list { list-style: none; padding: 0; }
+.note-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--line-soft); }
+.note-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.md-note { overflow-wrap: anywhere; }
+.md-note img { max-width: 100%; height: auto; }
+.md-note pre, .md-note table { display: block; max-width: 100%; overflow-x: auto; }
+.md-note td, .md-note th { border: 1px solid var(--line); padding: .3rem .6rem; }
+.note-act { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+[hidden] { display: none !important; }
