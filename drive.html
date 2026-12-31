@@ -8,6 +8,7 @@
 <link rel="icon" href="/assets/icons/favicon.svg">
 <link rel="stylesheet" href="/assets/css/drive.css">
 <script src="/assets/js/drive.js" defer></script>
+<script src="/assets/js/preview.js" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -30,5 +31,6 @@
 <a id="back" href="/" data-t="back"></a>
 <dialog id="fdlg"><form id="fform"><h2 data-t="newfolder"></h2><i class="tile k-dir" id="fpreview"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#folder-solid"/></svg></i><input type="text" id="fname" maxlength="200" autocomplete="off" required><fieldset><legend data-t="color"></legend><div id="swatches"></div></fieldset><div class="row"><button class="btn" type="button" id="fno" data-t="cancel"></button><button class="btn primary" data-t="create"></button></div></form></dialog>
 <dialog id="dlg"><h2 data-t="moveto"></h2><nav id="dcrumbs"></nav><ul id="dlist"></ul><div class="row"><button class="btn" id="dno" data-t="cancel"></button><button class="btn primary" id="dok" data-t="movehere"></button></div></dialog>
+<dialog id="view"><header><div><h2></h2><small></small></div><button class="btn close" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button></header><div class="body"></div><div class="row"></div></dialog>
 </body>
 </html>

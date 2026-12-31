@@ -11,6 +11,7 @@ const T = {
   offline:['Tidak ada koneksi internet. Periksa jaringan lalu coba lagi','No internet connection. Check your network and try again'], down:['Layanan Drive sedang bermasalah. Coba lagi sebentar','Drive service is unavailable. Try again shortly'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
+  download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
 const root = () => ({ id: 'root', name: t('mine') });
@@ -33,7 +34,7 @@ async function token() {
   return tok.value;
 }
 async function api(url, o = {}) {
-  const r = await fetch(url, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + await token() }, signal: AbortSignal.timeout(30000) });
+  const r = await fetch(url, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + await token() }, signal: o.signal || AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error('Drive ' + r.status);
   return r;
 }
@@ -246,7 +247,7 @@ function card(x, path = []) {
   b.append(mark(x), meta); b.title = x.name;
   c.type = 'checkbox'; c.checked = picked(x.id); c.indeterminate = !c.checked && [...sel].some(s => under(s, x.id)); c.ariaLabel = x.name;
   c.onchange = () => { $('#list').classList.remove('enter'); select(x.id, c.checked); draw(); };
-  b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, ...path, x]; load(); } else window.open(x.webViewLink, '_blank', 'noopener'); };
+  b.onclick = () => { if (view === 'trash') c.click(); else if (dir) { stack = [...stack, ...path, x]; load(); } else if (canPreview(x)) preview(x); else window.open(x.webViewLink, '_blank', 'noopener'); };
   if (expandable && dir) {
     const tw = el('button', '', 'twist');
     tw.dataset.twist = x.id; tw.setAttribute('aria-expanded', open.has(x.id)); tw.ariaLabel = t('peek') + ' ' + x.name;
