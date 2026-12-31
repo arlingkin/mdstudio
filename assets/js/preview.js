@@ -60,19 +60,27 @@ async function preview(x) {
   dlg.querySelector('header small').textContent = size(x.size);
   body.replaceChildren(el('p', t('loading'), 'wait'));
   actions.replaceChildren(open);
-  dlg.onclose = () => { stop.abort(); body.replaceChildren(); if (url) URL.revokeObjectURL(url); };
+  dlg.onclose = () => { stop.abort(); dlg.querySelector('.xfer')?.remove(); body.replaceChildren(); if (url) URL.revokeObjectURL(url); };
   dlg.showModal();
   const timer = setTimeout(() => stop.abort(new DOMException('timeout', 'TimeoutError')), PREVIEW_TIMEOUT);
   try {
     const src = `${G}/files/${encodeURIComponent(x.id)}?alt=media`, type = previewType(x), kindOf = type.split('/')[0];
     const media = kindOf === 'image' || kindOf === 'video' || kindOf === 'audio' || (type === 'application/pdf' && navigator.pdfViewerEnabled);
-    const get = async headers => (await api(src, { signal: stop.signal, headers })).blob();
-    let raw = await get(!media && +x.size > HEAD_BYTES ? { Range: `bytes=0-${HEAD_BYTES - 1}` } : {});
+    // Full downloads over 1 MB show the meter inside the dialog; a capped one may outlast the usual timeout.
+    const get = async (headers, total = +x.size) => {
+      const view = Xfer.meter('down', x.name, total, { cap: t('capdown'), max: t('max') });
+      if (view) { clearTimeout(timer); dlg.querySelector('header').after(view.box); }
+      try { return await Xfer.blob(await api(src, { signal: stop.signal, headers }), view); }
+      finally { view?.box.remove(); }
+    };
+    const part = !media && +x.size > HEAD_BYTES;
+    let raw = await get(part ? { Range: `bytes=0-${HEAD_BYTES - 1}` } : {}, part ? HEAD_BYTES : +x.size);
     // A ZIP keeps its index at the end, so listing it needs the whole file.
     if (raw.size < +x.size && new Uint8Array(await raw.slice(0, 2).arrayBuffer()).join() === '80,75') raw = await get({});
     if (stop.signal.aborted) return;
     const cut = raw.size < +x.size;
     const save = link('download', 'primary');
+    let fetching = false;
     save.download = x.name;
     const offer = blob => { url = URL.createObjectURL(blob); save.href = url; };
     if (!cut) offer(new Blob([raw], { type: type || 'application/octet-stream' }));
@@ -82,12 +90,15 @@ async function preview(x) {
       save.onclick = async e => {
         if (url) return;
         e.preventDefault();
+        if (fetching) return;
+        fetching = true;
         save.textContent = t('loading');
         try {
           const full = await get({});
           if (stop.signal.aborted) return;
           offer(full); save.textContent = t('download'); save.click();
         } catch (err) { save.textContent = why(err); }
+        fetching = false;
       };
     }
     actions.replaceChildren(open, save);

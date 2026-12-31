@@ -12,6 +12,7 @@ const T = {
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
   sharedg:['Folder berbagi','Shared folders'], dropbin:['Lepas di sini: ke Sampah','Drop here to trash'], binned:['Dipindahkan ke Sampah','Moved to Trash'], nodel:['Bukan milikmu, tidak bisa dipindah ke Sampah','Not yours, it cannot be moved to Trash'],
+  capup:['Batas kecepatan unggah','Upload speed limit'], capdown:['Batas kecepatan unduh','Download speed limit'], max:['Maks','Max'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -422,12 +423,16 @@ async function upload(files) {
   const parent = stack.at(-1).id;
   let err;
   busy(true);
-  for (const f of files) try {
+  for (const f of files) {
+    const view = Xfer.meter('up', f.name, f.size, { cap: t('capup'), max: t('max') });
+    if (view) $('#xfers').replaceChildren(view.box);
+    try {
     note(t('uploading') + f.name);
     const r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', json('POST', { name: f.name, parents: [parent] }));
-    const put = await fetch(r.headers.get('Location'), { method: 'PUT', body: f });
-    if (!put.ok) throw new Error('Drive ' + put.status);
-  } catch (e) { err = e; }
+    await Xfer.upload(r.headers.get('Location'), f, view);
+    } catch (e) { err = e; }
+    view?.box.remove();
+  }
   await refresh();
   busy(false);
   if (err) fail(err);
