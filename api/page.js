@@ -44,12 +44,11 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 ${body}
 </div></main>
 <footer class="legal-foot"><div class="lf-in">
-  <a class="ak-hop" href="https://arlingkin.vercel.app" rel="noopener"><img src="/assets/img/arlingkin-hop.webp" alt="arlingkin" width="897" height="458" loading="lazy" decoding="async"></a>
-  <div class="ak-row">
-    <a class="ak-me" href="https://arlingkin.vercel.app" rel="noopener" title="arlingkin.vercel.app"><img src="/assets/icons/arlingkin.svg" alt="" width="36" height="36"><span>arlingkin.vercel.app</span></a>
-    <a class="ak-copy" href="https://github.com/arlingkin" rel="noopener">${icon('github')}© 2026 arlingkin</a>
-    <nav class="lf-nav" aria-label="Footer"><a href="/privacy" title="Privacy / Privasi" aria-label="Privacy / Privasi">${icon('shield-check')}</a><a href="/terms" title="Terms / Ketentuan" aria-label="Terms / Ketentuan">${icon('file-text')}</a></nav>
+  <div class="ak-id">
+    <a href="https://arlingkin.vercel.app" rel="noopener" title="arlingkin.vercel.app"><img src="/assets/icons/arlingkin.svg" alt="arlingkin.vercel.app" width="36" height="36"></a>
+    <a class="ak-copy" href="https://github.com/arlingkin" rel="noopener">© 2026 arlingkin</a>
   </div>
+  <nav class="ak-nav" aria-label="Footer"><a href="https://arlingkin.vercel.app" rel="noopener" title="Website" aria-label="Website">${icon('globe')}</a><a href="https://github.com/arlingkin" rel="noopener" title="GitHub" aria-label="GitHub">${icon('github')}</a><a href="/privacy" title="Privacy / Privasi" aria-label="Privacy / Privasi">${icon('shield-check')}</a><a href="/terms" title="Terms / Ketentuan" aria-label="Terms / Ketentuan">${icon('file-text')}</a></nav>
 </div></footer>
 </body>
 </html>`;
