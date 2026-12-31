@@ -28,6 +28,7 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 <script defer src="/assets/vendor/marked.umd.js"></script>
 <script defer src="/assets/vendor/purify.min.js"></script>
 <script defer src="/assets/vendor/highlight.min.js"></script>
+<script defer src="/assets/js/md-render.js"></script>
 <script defer src="/assets/js/note.js"></script>
 </head>
 <body>
@@ -75,7 +76,7 @@ module.exports = async (req, res) => {
     const data = JSON.stringify({ slug, body }).replace(/</g, '\\u003c');
     html(res, 200, shell({ title, head, body: `<article class="l-sec md-note" id="note"></article>
 <noscript><p>${both('JavaScript is needed to show this note.', 'Perlu JavaScript untuk menampilkan catatan ini.')}</p></noscript>
-<p class="note-act"><button class="btn" type="button" id="report">${icon('circle-help')}${both('Report', 'Laporkan')}</button> <span id="report-msg" role="status"></span></p>
+<p class="note-act"><button class="btn ib" type="button" id="copy" title="Copy link / Salin link" aria-label="Copy link / Salin link">${icon('link')}</button><button class="btn ib" type="button" id="report" title="Report / Laporkan" aria-label="Report / Laporkan">${icon('message-square-warning')}</button> <span id="report-msg" role="status"></span></p>
 <script type="application/json" id="note-data">${data}</script>` }));
   } catch (e) {
     console.error('api/page failed:', e.message);

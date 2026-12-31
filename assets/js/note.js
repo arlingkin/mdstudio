@@ -5,14 +5,17 @@ const data = document.getElementById('note-data');
 if (!data) return;
 const { slug, body } = JSON.parse(data.textContent);
 const el = document.getElementById('note');
-el.innerHTML = DOMPurify.sanitize(marked.parse(body.replace(/^---\n[\s\S]*?\n---\n/, '')), {
-  FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
-  FORBID_ATTR: ['style', 'id', 'name'],
-  ALLOW_DATA_ATTR: false
+window.renderNote(el, body);
+
+const copy = document.getElementById('copy');
+copy.addEventListener('click', async () => {
+  const use = copy.querySelector('use'), href = use.getAttribute('href');
+  try {
+    await navigator.clipboard.writeText(location.origin + '/' + slug);
+    use.setAttribute('href', href.replace(/#.*/, '#check'));
+    setTimeout(() => use.setAttribute('href', href), 1500);
+  } catch (e) { console.warn('copy failed', e.message); }
 });
-el.querySelectorAll('a[href]').forEach(x => { x.rel = 'noopener noreferrer nofollow ugc'; });
-el.querySelectorAll('img').forEach(x => { x.referrerPolicy = 'no-referrer'; x.loading = 'lazy'; });
-el.querySelectorAll('pre code').forEach(x => window.hljs?.highlightElement(x));
 
 const btn = document.getElementById('report'), out = document.getElementById('report-msg');
 const MSG = {

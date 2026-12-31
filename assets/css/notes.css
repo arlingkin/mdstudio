@@ -2,6 +2,30 @@
 .notes-form { display: grid; gap: .6rem; }
 .notes-form input, .notes-form textarea { width: 100%; min-width: 0; box-sizing: border-box; font: 16px/1.5 var(--font-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .75rem; }
 .notes-form textarea { min-height: 45vh; resize: vertical; }
+.n-field { position: relative; display: block; }
+.n-field .ic { position: absolute; left: .75rem; top: 50%; translate: 0 -50%; color: var(--faint); pointer-events: none; }
+.n-field input { padding-left: 2.4rem !important; }
+.n-editor { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
+.n-tools { display: flex; flex-wrap: wrap; gap: .15rem; padding: .35rem; border-bottom: 1px solid var(--line-soft); }
+.n-tools .btn { border-color: transparent; }
+.n-tools #preview-btn { margin-left: auto; }
+.n-tools #preview-btn[aria-pressed="true"] { border-color: var(--link); }
+.n-editor textarea { border: 0; display: block; }
+.n-preview { min-height: 45vh; padding: .6rem .9rem; }
+.btn.ib { justify-content: center; min-width: 40px; min-height: 40px; padding: 0; color: var(--ink); text-decoration: none; }
+.btn.ib .ic { width: 18px; height: 18px; }
+.legal a.btn.ib { color: var(--ink); }
+.btn.ib.primary { min-width: 64px; color: var(--link); border-color: var(--link); }
+.btn.ib.danger { color: #e5484d; border-color: #e5484d; }
+.legal .note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .75rem; list-style: none; padding: 0; margin: 0; }
+.legal .note-card { display: flex; flex-direction: column; min-width: 0; margin: 0; border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
+.note-card:hover, .note-card:focus-within { border-color: var(--link); }
+.legal .note-card > a { flex: 1; display: grid; gap: .35rem; align-content: start; padding: .8rem; text-decoration: none; }
+.note-card strong { color: var(--ink); overflow-wrap: anywhere; }
+.legal .note-card p { margin: 0; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.note-card small { color: var(--faint); font: 11px var(--font-mono); overflow-wrap: anywhere; }
+.note-foot { display: flex; justify-content: space-between; gap: .4rem; padding: .35rem; border-top: 1px solid var(--line-soft); }
+.note-foot .btn { border-color: transparent; }
 .notes-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .notes-row small { margin-left: auto; color: var(--faint); font-family: var(--font-mono); }
 .notes-row small.over { color: #e5484d; font-weight: 700; }

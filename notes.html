@@ -13,8 +13,13 @@
 <link rel="stylesheet" href="/assets/css/tailwind.css">
 <link rel="stylesheet" href="/assets/css/style.css">
 <link rel="stylesheet" href="/assets/css/legal.css">
+<link rel="stylesheet" href="/assets/css/hljs.css">
 <link rel="stylesheet" href="/assets/css/notes.css">
 <script defer src="/assets/js/legal.js"></script>
+<script defer src="/assets/vendor/marked.umd.js"></script>
+<script defer src="/assets/vendor/purify.min.js"></script>
+<script defer src="/assets/vendor/highlight.min.js"></script>
+<script defer src="/assets/js/md-render.js"></script>
 <script defer src="/assets/js/notes.js"></script>
 </head>
 <body>
@@ -34,14 +39,18 @@
 <section class="l-sec" id="out" hidden><p data-k="intro"></p><p><a class="btn" href="/api/auth/login?back=notes" data-k="login"></a></p></section>
 <div id="in" hidden>
 <section class="l-sec"><form class="notes-form" id="form">
-<input id="title" maxlength="100" autocomplete="off" aria-label="Title">
-<input id="slug" maxlength="40" pattern="[a-z0-9\-]{3,40}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Link">
+<label class="n-field"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#type"/></svg><input id="title" maxlength="100" autocomplete="off" aria-label="Title"></label>
+<label class="n-field"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#link"/></svg><input id="slug" maxlength="40" pattern="[a-z0-9\-]{3,40}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Link"></label>
+<div class="n-editor">
+<div class="n-tools"><button class="btn ib" type="button" data-md="bold" data-tip="bold"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#bold"/></svg></button><button class="btn ib" type="button" data-md="italic" data-tip="italic"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#italic"/></svg></button><button class="btn ib" type="button" data-md="heading" data-tip="heading"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#heading"/></svg></button><button class="btn ib" type="button" data-md="quote" data-tip="quote"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#quote"/></svg></button><button class="btn ib" type="button" data-md="ul" data-tip="ul"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#list"/></svg></button><button class="btn ib" type="button" data-md="ol" data-tip="ol"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#list-ordered"/></svg></button><button class="btn ib" type="button" data-md="task" data-tip="task"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#list-checks"/></svg></button><button class="btn ib" type="button" data-md="code" data-tip="code"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#code"/></svg></button><button class="btn ib" type="button" data-md="link" data-tip="link"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#link"/></svg></button><button class="btn ib" type="button" data-md="image" data-tip="image"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#image"/></svg></button><button class="btn ib" type="button" data-md="table" data-tip="table"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#table"/></svg></button><button class="btn ib" type="button" id="preview-btn" aria-pressed="false" data-tip="preview"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#eye"/></svg></button></div>
 <textarea id="body" required aria-label="Markdown"></textarea>
-<div class="notes-row"><button class="btn" id="submit"></button><button class="btn" type="button" id="cancel" data-k="cancel" hidden></button><small id="size"></small></div>
+<div class="md-note n-preview" id="preview" hidden></div>
+</div>
+<div class="notes-row"><button class="btn ib primary" id="submit"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#rocket"/></svg></button><button class="btn ib" type="button" id="cancel" data-tip="cancel" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#x"/></svg></button><small id="size"></small></div>
 </form></section>
-<section class="l-sec"><h2><span data-k="mine"></span> <small id="count"></small></h2><p id="none" data-k="none" hidden></p><ul class="note-list" id="list"></ul></section>
-<div id="admin" hidden><section class="l-sec"><h2 data-k="reports"></h2><ul class="note-list" id="reports"></ul></section><section class="l-sec"><h2 data-k="banned"></h2><ul class="note-list" id="banned"></ul></section></div>
-<p><button class="btn" type="button" id="logout" data-k="logout"></button></p>
+<section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#files"/></svg><span data-k="mine"></span> <small id="count"></small></h2><p id="none" data-k="none" hidden></p><ul class="note-grid" id="list"></ul></section>
+<div id="admin" hidden><section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#message-square-warning"/></svg><span data-k="reports"></span></h2><ul class="note-list" id="reports"></ul></section><section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#lock"/></svg><span data-k="banned"></span></h2><ul class="note-list" id="banned"></ul></section></div>
+<p><button class="btn ib" type="button" id="logout" data-tip="logout"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#log-out"/></svg></button></p>
 </div>
 </div></main>
 <footer class="legal-foot"><div class="lf-in">
