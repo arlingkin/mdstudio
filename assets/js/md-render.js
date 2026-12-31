@@ -7,7 +7,15 @@ window.renderNote = (el, body) => {
     ALLOW_DATA_ATTR: false
   });
   el.querySelectorAll('a[href]').forEach(x => { x.rel = 'noopener noreferrer nofollow ugc'; });
-  el.querySelectorAll('img').forEach(x => { x.referrerPolicy = 'no-referrer'; x.loading = 'lazy'; });
+  el.querySelectorAll('img').forEach(x => { x.referrerPolicy = 'no-referrer'; x.loading = 'lazy';
+    // An image that cannot load (dead or non-image URL) becomes a text badge; a surrounding link keeps working.
+    x.onerror = () => {
+      const badge = document.createElement('span');
+      badge.className = 'img-miss';
+      badge.textContent = x.alt || 'image';
+      x.replaceWith(badge);
+    };
+  });
   el.querySelectorAll('pre code').forEach(x => window.hljs?.highlightElement(x));
 };
 // DD-MM-YY in the viewer's time zone; empty for a missing timestamp.
