@@ -614,6 +614,10 @@ a.drive-manage[hidden] { display: none; }
 .n-link a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); }
 .n-copy { min-width: 38px; min-height: 34px; background: none; border: 0; color: var(--faint); font: inherit; cursor: pointer; }
 .n-actions { display: flex; gap: .4rem; margin: .4rem .5rem .6rem; }
+a.n-embed { display: block; margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--line); border-left: 3px solid var(--link); border-radius: var(--radius); background: var(--panel); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.n-embed strong, .n-embed span, .n-embed small { display: block; }
+.n-embed span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .9em; color: var(--muted); }
+.n-embed small { margin-top: .3rem; font: 12px var(--font-mono); color: var(--link); }
 .n-link { cursor: pointer; }
 .n-view { width: min(48rem, calc(100vw - 1.5rem)); max-height: 90dvh; margin: auto; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .n-view[open] { display: flex; flex-direction: column; }

@@ -16,6 +16,58 @@ const badgeUrl = name => {
   const light = ['F7DF1E', '3FCF8E', 'FCC624'].includes(color);
   return `https://img.shields.io/badge/${label}-${color}` + (logo ? `?logo=${logo}&logoColor=${light ? 'black' : 'white'}` : '');
 };
+// A paragraph made only of note links becomes preview cards. Each note gets one card; repeats are dropped.
+// Links inside a sentence stay plain. Cards show title and description only, so a self-link cannot recurse.
+const NOTE_HOST = 'mdstudios.vercel.app', EMBED_MAX = 10, PAGE_NAMES = ['guide', 'privacy', 'terms', 'drive', 'notes'];
+const noteSlug = url => {
+  const m = /^(?:(?:https?:\/\/)?([^/\s]+))?\/([a-z0-9-]{3,40})\/?$/.exec(url.trim());
+  return m && (!m[1] || m[1] === NOTE_HOST || m[1] === location.host) && !PAGE_NAMES.includes(m[2]) ? m[2] : '';
+};
+// Slugs of one line-based paragraph, or null when it holds anything besides note links.
+const paragraphSlugs = p => {
+  const out = [];
+  for (const node of p.childNodes) {
+    if (node.nodeName === 'BR') continue;
+    if (node.nodeName === 'A') {
+      const slug = !node.querySelector('img') && noteSlug(node.getAttribute('href') || '');
+      if (!slug) return null;
+      out.push(slug);
+    } else if (node.nodeType === 3) {
+      // Addresses typed without https:// are plain text to the Markdown parser.
+      for (const word of node.textContent.split(/\s+/).filter(Boolean)) {
+        const slug = noteSlug(word);
+        if (!slug) return null;
+        out.push(slug);
+      }
+    } else return null;
+  }
+  return out.length ? out : null;
+};
+const noteCard = slug => {
+  const card = document.createElement('a'), title = document.createElement('strong'), desc = document.createElement('span'), url = document.createElement('small');
+  card.className = 'n-embed'; card.href = '/' + slug; card.rel = 'noopener';
+  title.textContent = slug; url.textContent = NOTE_HOST + '/' + slug;
+  card.append(title, desc, url);
+  // The public page already carries the title and description as Open Graph tags.
+  fetch('/' + slug, { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+    .then(r => { if (!r.ok) throw new Error('status ' + r.status); return r.text(); })
+    .then(html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html'), og = k => doc.querySelector(`meta[property="og:${k}"]`)?.content || '';
+      title.textContent = og('title') || slug; desc.textContent = og('description');
+    })
+    .catch(e => console.warn('note card failed', slug, e.message)); // the card stays as a plain link
+  return card;
+};
+const embedNotes = el => {
+  const seen = new Set();
+  el.querySelectorAll('p').forEach(p => {
+    const slugs = paragraphSlugs(p);
+    if (!slugs || (seen.size >= EMBED_MAX && slugs.some(s => !seen.has(s)))) return;
+    const fresh = [...new Set(slugs)].filter(s => !seen.has(s));
+    fresh.forEach(s => seen.add(s));
+    p.replaceWith(...fresh.map(noteCard));
+  });
+};
 window.renderNote = (el, body) => {
   el.innerHTML = DOMPurify.sanitize(marked.parse(body.replace(/^---\n[\s\S]*?\n---\n/, '')), {
     FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
@@ -33,6 +85,7 @@ window.renderNote = (el, body) => {
       x.replaceWith(badge);
     };
   });
+  embedNotes(el);
   el.querySelectorAll('pre code').forEach(x => window.hljs?.highlightElement(x));
 };
 // DD-MM-YY in the viewer's time zone; empty for a missing timestamp.
