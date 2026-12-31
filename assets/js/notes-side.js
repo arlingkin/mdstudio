@@ -9,6 +9,19 @@ const T = {
 };
 const t = k => T[document.documentElement.lang === 'id' ? 'id' : 'en'][k];
 let state = 'load', notes = [], busy = false;
+const MOTION_MS = 230, EASE = 'cubic-bezier(.22,.61,.36,1)', still = window.matchMedia('(prefers-reduced-motion: reduce)');
+let sliding;
+// Animates the Notes box from its old height to whatever `change` produces (0 when `to` is given).
+const slide = (change, to, done) => {
+  const from = box.offsetHeight;
+  sliding?.cancel();
+  change();
+  const end = to ?? box.offsetHeight;
+  if (still.matches || from === end) { done?.(); return; }
+  box.style.overflow = 'hidden';
+  sliding = box.animate([{ height: from + 'px' }, { height: end + 'px' }], { duration: MOTION_MS, easing: EASE });
+  sliding.onfinish = () => { box.style.overflow = ''; done?.(); };
+};
 const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; return x; };
 const icon = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '/assets/icons/sprite.svg#' + name); s.append(u); return s; };
 const plain = md => md.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^#{1,6}\s.*$/m, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`~]+/g, '').replace(/<[^>]*>|[#>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -17,11 +30,20 @@ const plain = md => md.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^#{1,6}\s.*
 let viewer, opened = 0;
 const build = () => {
   const d = el('dialog', 'n-view'), head = el('header', 'n-view-h'), title = el('h2', ''), url = el('a', 'n-view-url'), x = el('button', 'btn'), body = el('div', 'md n-view-b');
-  x.type = 'button'; x.append(icon('x')); x.addEventListener('click', () => d.close());
+  x.type = 'button'; x.append(icon('x')); // Play the exit animation before the dialog leaves; Escape and backdrop clicks take the same path.
+  let closing = 0;
+  const close = () => {
+    if (still.matches) { d.close(); return; }
+    if (closing) return;
+    d.classList.add('closing');
+    closing = setTimeout(() => { closing = 0; d.close(); d.classList.remove('closing'); }, MOTION_MS);
+  };
+  x.addEventListener('click', close);
+  d.addEventListener('cancel', e => { e.preventDefault(); close(); });
   url.target = '_blank'; url.rel = 'noopener';
   const names = el('div', ''); names.append(title, url);
   head.append(names, x); d.append(head, body);
-  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.addEventListener('click', e => { if (e.target === d) close(); });
   d.addEventListener('close', () => { opened++; body.replaceChildren(); });
   document.body.append(d);
   return { d, title, url, x, body };
@@ -32,7 +54,7 @@ async function show(n) {
   title.textContent = n.title || n.slug;
   url.href = '/' + n.slug; url.textContent = '/' + n.slug;
   x.setAttribute('aria-label', t('close'));
-  body.replaceChildren(el('p', 'dx-empty', t('load')));
+  body.replaceChildren(el('p', 'dx-empty n-loading', t('load')));
   d.showModal();
   try {
     const r = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'mdstudio' }, body: JSON.stringify({ action: 'get', slug: n.slug }), signal: AbortSignal.timeout(10000) });
@@ -42,6 +64,7 @@ async function show(n) {
     window.renderNote(body, note.body);
     // Keep the editor open: links inside the preview leave in a new tab.
     body.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; });
+    if (!still.matches) body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_MS, easing: EASE });
   } catch (e) {
     console.warn('note preview failed', e.message);
     if (mine === opened) body.replaceChildren(el('p', 'dx-empty', t(e.message === 'out' ? 'out' : 'fail')));
@@ -79,7 +102,8 @@ const paint = () => {
   again.append(icon('refresh-cw')); again.addEventListener('click', load);
   const actions = el('div', 'n-actions');
   actions.append(go, again);
-  box.replaceChildren(...(msg ? [el('p', 'dx-empty', msg)] : []), list, actions);
+  const note = msg ? [el('p', state === 'load' ? 'dx-empty n-loading' : 'dx-empty', msg)] : [];
+  slide(() => box.replaceChildren(...note, list, actions));
 };
 async function load() {
   if (busy) return;
@@ -91,12 +115,12 @@ async function load() {
   busy = false; paint();
 }
 const setOpen = open => {
-  wrap.classList.toggle('fold', !open);
   fold.setAttribute('aria-expanded', String(open));
   try { localStorage.setItem('mdstudio-nopen', open ? '1' : '0'); } catch {}
-  if (open) load();
+  if (open) { slide(() => wrap.classList.remove('fold')); load(); }
+  else slide(() => {}, 0, () => wrap.classList.add('fold'));
 };
-fold.addEventListener('click', () => setOpen(wrap.classList.contains('fold')));
+fold.addEventListener('click', () => setOpen(fold.getAttribute('aria-expanded') !== 'true'));
 new MutationObserver(paint).observe(document.documentElement, { attributeFilter: ['lang'] });
 paint();
 let saved = false;

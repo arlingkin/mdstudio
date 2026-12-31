@@ -603,7 +603,14 @@ a.drive-manage[hidden] { display: none; }
 @media (min-width: 801px) and (max-width: 1023px) { #modes .btn { min-width: 40px; } }
 
 /* ---- sidebar: public notes ---- */
+#n-box { display: flow-root; }
 #nwrap.fold > #n-box { display: none; }
+#n-fold .dx-chev { transition-duration: 230ms; }
+.n-loading::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: .5rem; vertical-align: -2px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--link); animation: dxspin .7s linear infinite; }
+.n-view[open], .n-view[open]::backdrop { animation: nview-in 230ms var(--ease); }
+.n-view.closing, .n-view.closing::backdrop { animation: nview-out 230ms var(--ease) forwards; }
+@keyframes nview-in { from { opacity: 0; translate: 0 10px; scale: .98; } }
+@keyframes nview-out { to { opacity: 0; translate: 0 10px; scale: .98; } }
 #n-page { margin-left: auto; }
 .side .n-list { list-style: none; margin: .25rem .5rem; padding: 0; display: grid; gap: .4rem; }
 .n-card { border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--panel); overflow: hidden; }

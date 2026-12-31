@@ -24,6 +24,7 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 <link rel="stylesheet" href="/assets/css/legal.css">
 <link rel="stylesheet" href="/assets/css/hljs.css">
 <link rel="stylesheet" href="/assets/css/notes.css">
+<script defer src="/assets/js/motion.js"></script>
 <script defer src="/assets/js/legal.js"></script>
 <script defer src="/assets/vendor/marked.umd.js"></script>
 <script defer src="/assets/vendor/purify.min.js"></script>
