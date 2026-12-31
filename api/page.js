@@ -31,11 +31,11 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 <script defer src="/assets/js/md-render.js"></script>
 <script defer src="/assets/js/note.js"></script>
 </head>
-<body>
+<body class="reader">
 <header class="bar">
   <a class="brand" href="/" aria-label="mdstudio"><svg class="ic logo" aria-hidden="true"><use href="/assets/icons/sprite.svg#logo"/></svg><span>mdstudio</span></a>
   <div class="group">
-    <a class="btn" href="/notes">${icon('files')}<span>notes</span></a>
+    <a class="btn make" href="/notes">${icon('file-plus')}<span>${both('Create your notes', 'Buat catatan Anda')}</span></a>
     <button class="btn" type="button" id="btn-theme">${icon('sun-moon')}<span></span></button>
     <button class="btn" type="button" id="btn-lang">${icon('languages')}<span></span></button>
   </div>
@@ -43,7 +43,14 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 <main class="legal"><div class="legal-in">
 ${body}
 </div></main>
-<footer class="legal-foot"><div class="lf-in"><nav class="lf-nav" aria-label="Footer"><a href="/privacy">privacy</a><a href="/terms">terms</a></nav></div></footer>
+<footer class="legal-foot"><div class="lf-in">
+  <a class="ak-hop" href="https://arlingkin.vercel.app" rel="noopener"><img src="/assets/img/arlingkin-hop.webp" alt="arlingkin" width="897" height="458" loading="lazy" decoding="async"></a>
+  <div class="ak-row">
+    <a class="ak-me" href="https://arlingkin.vercel.app" rel="noopener" title="arlingkin.vercel.app"><img src="/assets/icons/arlingkin.svg" alt="" width="36" height="36"><span>arlingkin.vercel.app</span></a>
+    <a class="ak-copy" href="https://github.com/arlingkin" rel="noopener">${icon('github')}© 2026 arlingkin</a>
+    <nav class="lf-nav" aria-label="Footer"><a href="/privacy" title="Privacy / Privasi" aria-label="Privacy / Privasi">${icon('shield-check')}</a><a href="/terms" title="Terms / Ketentuan" aria-label="Terms / Ketentuan">${icon('file-text')}</a></nav>
+  </div>
+</div></footer>
 </body>
 </html>`;
 
