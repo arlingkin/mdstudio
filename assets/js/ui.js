@@ -385,7 +385,8 @@ function commands() {
   add('file-text', t('act.open'), click('btn-open'), 'Ctrl+O', dev);
   if (!$('#btn-folder').hidden) add('folder-open', t('act.folder'), click('btn-folder'), '', dev);
   if (f) add('save', t('act.todevice'), click('btn-save'), '', dev);
-  add('google-drive', t('w.drive.go'), click('btn-drive'), '', drv);
+  add('google-drive', $('#btn-drive').textContent.trim(), click('btn-drive'), '', drv);
+  if (!document.querySelector('.drive-manage').hidden) add('sliders', t('w.drive.manage'), () => location.assign('/drive'), '', drv);
   if (f) add('cloud-upload', t('act.todrive'), click('btn-todrive'), '', drv);
   add('refresh-cw', t('act.auto'), click('btn-auto'), '', drv);
   if (f && f.src.type === 'drive' && f.src.id) add('trash-2', t('act.ddel'), click('btn-ddel'), '', drv);

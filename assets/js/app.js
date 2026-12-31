@@ -125,14 +125,21 @@ const GF = 'id,name,modifiedTime,version,mimeType,size,md5Checksum,webViewLink,p
 const FOLDER = 'application/vnd.google-apps.folder';
 let tok = null;
 const dirIds = new Map([['drive', 'root']]);
+// Signed-out buttons say "Log in"; "Manage Drive" appears only once signed in.
+function setDriveAuth(on) {
+  const key = on ? 'w.drive.go' : 'w.drive.login';
+  document.querySelectorAll('[data-i18n="w.drive.go"], [data-i18n="w.drive.login"]').forEach(el => { el.dataset.i18n = key; el.textContent = t(key); });
+  document.querySelectorAll('.drive-manage').forEach(el => { el.hidden = !on; });
+}
 async function driveToken(quiet) {
   if (tok && tok.exp > Date.now() + 30000) return tok.value;
   const r = await fetch('/api/auth/token', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => null);
   if (!r) throw new Error('nobackend');
-  if (r.status === 401) { if (!quiet) location.assign('/api/auth/login'); throw new Error('login'); }
+  if (r.status === 401) { setDriveAuth(false); if (!quiet) location.assign('/api/auth/login'); throw new Error('login'); }
   if (!r.ok) throw new Error(r.status === 500 ? 'nocfg' : 'nobackend');
   const j = await r.json();
   tok = { value: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  setDriveAuth(true);
   return tok.value;
 }
 async function dapi(url, o = {}, retry = true) {
@@ -1080,6 +1087,7 @@ async function driveLogout() {
   const r = await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => null);
   if (!r || !r.ok) { toast(t('logout.fail')); return; }
   tok = null;
+  setDriveAuth(false);
   dirIds.clear();
   dirIds.set('drive', 'root');
   dlist.clear();
@@ -1112,7 +1120,13 @@ $('.welcome').addEventListener('click', e => {
   else if (b.dataset.act === 'gh') MD.showGh(); else $('#btn-' + b.dataset.act).click();
 });
 $('#file-in').addEventListener('change', e => { const l = [...e.target.files]; e.target.value = ''; onPicked(l); });
-if (!window.showDirectoryPicker) $('#btn-folder').hidden = true;
+if (!window.showDirectoryPicker || /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent)) {
+  $('#btn-folder').hidden = true;
+  document.querySelectorAll('[data-act="folder"]').forEach(el => { el.hidden = true; });
+}
+setDriveAuth(false);
+// Quiet check: no redirect when signed out, and offline or no backend keeps the signed-out labels.
+driveToken(true).catch(() => {});
 
 const SAMPLE = {
   en: [

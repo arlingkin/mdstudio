@@ -104,6 +104,8 @@ const T = {
   'w.local.d': { en:'Files stay in your browser (IndexedDB).', id:'Berkas tetap di browser Anda (IndexedDB).' },
   'w.drive.d': { en:'Browse Drive, edit and save back, with autosave. Needs Google sign-in.', id:'Jelajahi Drive, edit, lalu simpan kembali dengan autosave. Perlu login Google.' },
   'w.drive.go': { en:'Open Drive', id:'Buka Drive' },
+  'w.drive.login': { en:'Log in to Drive', id:'Login Drive' },
+  'w.drive.manage': { en:'Manage Drive', id:'Manage Drive' },
   'w.gh.d': { en:'Paste a repo, folder or file link in the side column that opens. Edit, preview index.html, commit & push.', id:'Tempel link repo, folder, atau berkas di kolom samping yang terbuka. Edit, pratinjau index.html, commit & push.' },
   'w.gh.go': { en:'Enter link', id:'Isi link' },
   'w.privacy': { en:'privacy', id:'privasi' },

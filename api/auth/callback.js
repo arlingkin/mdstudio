@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
     if (!r.ok || !r.j.refresh_token) return a.send(res, 400, { error: 'exchange' });
     res.setHeader('Set-Cookie', [a.cookie('ms_rt', a.seal(r.j.refresh_token), { age: 15552000 }), a.cookie('ms_oauth', '')]);
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Location', '/');
+    res.setHeader('Location', o.drive ? '/drive' : '/');
     res.statusCode = 302;
     res.end();
   } catch (e) { a.fail(res, e); }

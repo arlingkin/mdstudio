@@ -14,7 +14,7 @@ module.exports = (req, res) => {
       code_challenge: c.createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256'
     });
-    res.setHeader('Set-Cookie', a.cookie('ms_oauth', a.seal(JSON.stringify({ state, verifier })), { lax: true, age: 600 }));
+    res.setHeader('Set-Cookie', a.cookie('ms_oauth', a.seal(JSON.stringify({ state, verifier, drive: /[?&]back=drive(&|$)/.test(req.url) })), { lax: true, age: 600 }));
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Location', 'https://accounts.google.com/o/oauth2/v2/auth?' + q);
     res.statusCode = 302;

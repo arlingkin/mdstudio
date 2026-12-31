@@ -6,7 +6,7 @@ const ls = (k, d) => { try { return localStorage.getItem('mdstudio-' + k) || d; 
 const EN = ls('lang', /^id/i.test(navigator.language) ? 'id' : 'en') !== 'id';
 const T = {
   mine:['Drive saya','My Drive'], trash:['Sampah','Trash'], upload:['Unggah','Upload'], newfolder:['Folder baru','New folder'], byname:['Nama','Name'], bydate:['Terbaru','Newest'], bysize:['Ukuran','Size'],
-  all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'],
+  all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'], create:['Buat','Create'], color:['Warna folder','Folder colour'],
   rename:['Ubah nama','Rename'], move:['Pindah','Move'], del:['Ke sampah','Trash'], restore:['Pulihkan','Restore'], purge:['Hapus permanen','Delete forever'], search:['Cari di folder ini','Search this folder'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
@@ -16,11 +16,15 @@ const root = () => ({ id: 'root', name: t('mine') });
 let view = 'drive', stack = [root()], items = [], sel = new Set(), tok, seq = 0, dstack, moving = [];
 // Tree state: every item listed so far, loaded subfolder contents, and which folders are expanded.
 const known = new Map(), kids = new Map(), open = new Set();
+// Drive's folder colours; replaced by the live list from about.folderColorPalette.
+const GREY = '#8f8f8f';
+let palette = ['#ac725e','#d06b64','#f83a22','#fa573c','#ff7537','#ffad46','#42d692','#16a765','#7bd148','#b3dc6c','#fbe983','#fad165',
+  '#92e1c0','#9fe1e7','#9fc6e7','#4986e7','#9a9cff','#b99aff','#8f8f8f','#cabdbf','#cca6ac','#f691b2','#cd74e6','#a47ae2'];
 
 async function token() {
   if (tok && tok.exp > Date.now() + 30000) return tok.value;
   const r = await fetch('/api/auth/token', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } });
-  if (r.status === 401) { $('#login').hidden = false; throw new Error('login'); }
+  if (r.status === 401) { $('#login').hidden = false; document.body.classList.add('out'); throw new Error('login'); }
   if (!r.ok) throw new Error('auth ' + r.status);
   const j = await r.json();
   tok = { value: j.access_token, exp: Date.now() + j.expires_in * 1000 };
@@ -94,8 +98,9 @@ function showAccount(email) {
   if (email) $('#gdrive').href = 'https://drive.google.com/drive/my-drive?' + new URLSearchParams({ authuser: email });
 }
 async function quota() {
-  const a = (await (await api(G + '/about?fields=user(emailAddress),storageQuota')).json());
+  const a = (await (await api(G + '/about?fields=user(emailAddress),storageQuota,folderColorPalette')).json());
   showAccount(a.user?.emailAddress);
+  if (a.folderColorPalette?.length) palette = a.folderColorPalette;
   const q = a.storageQuota, use = +q.usage || 0, drive = +q.usageInDrive || 0, bin = +q.usageInDriveTrash || 0, limit = +q.limit || 0;
   // Drive's own figure includes the trash; the rest of the usage is Gmail and Photos.
   const parts = [['p-drive', 'Drive', Math.max(0, drive - bin)], ['p-other', 'Gmail & Foto', Math.max(0, use - drive)], ['p-bin', t('trash'), bin]];
@@ -371,7 +376,7 @@ async function typewriter(box, ghost) {
 typewriter($('.search'), $('.ghost'));
 $('#sort').onchange = () => { draw(); animate(); };
 $('#big').ontoggle = biggest;
-$('#login').onclick = () => location.assign('/api/auth/login');
+$('#login').onclick = () => location.assign('/api/auth/login?back=drive');
 $('#all').onclick = () => { const s = shown(); sel = new Set(s.every(x => sel.has(x.id)) ? [] : s.map(x => x.id)); draw(); };
 const views = $('.views'), glide = $('.glide');
 function setView(v) {
@@ -398,8 +403,24 @@ views.onpointerup = views.onpointercancel = e => {
   from = null; views.classList.remove('dragging'); glide.style.translate = '';
 };
 $('#mkdir').onclick = () => {
-  const name = (prompt(t('name')) || '').trim();
-  if (name) each(() => api(G + '/files', json('POST', { name, mimeType: FOLDER, parents: [stack.at(-1).id] })), [0]);
+  $('#fname').value = ''; $('#fname').placeholder = t('name'); $('#fname').ariaLabel = t('name');
+  $('#swatches').replaceChildren(...palette.map(color => {
+    const label = el('label'), r = el('input');
+    r.type = 'radio'; r.name = 'color'; r.value = color; r.ariaLabel = color; r.checked = color === GREY;
+    r.onchange = () => $('#fpreview').style.setProperty('--k', color);
+    label.style.setProperty('--c', color); label.append(r);
+    return label;
+  }));
+  $('#fpreview').style.setProperty('--k', GREY);
+  $('#fdlg').showModal(); $('#fname').focus();
+};
+$('#fno').onclick = () => $('#fdlg').close();
+$('#fform').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#fname').value.trim(), folderColorRgb = $('#swatches input:checked')?.value;
+  if (!name) return;
+  $('#fdlg').close();
+  each(() => api(G + '/files', json('POST', { name, mimeType: FOLDER, folderColorRgb, parents: [stack.at(-1).id] })), [0]);
 };
 $('#file').onchange = e => { upload([...e.target.files]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());

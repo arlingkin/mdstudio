@@ -22,12 +22,13 @@
   <div class="tools"><div class="search"><input type="search" id="q"><svg class="ic lens" aria-hidden="true"><use href="/assets/icons/sprite.svg#search"/></svg><span class="ghost" aria-hidden="true"></span></div><label class="btn sort"><svg class="ic " aria-hidden="true"><use href="/assets/icons/sprite.svg#filter"/></svg><select id="sort" aria-label="Sort"><option value="name" data-t="byname"></option><option value="date" data-t="bydate"></option><option value="size" data-t="bysize"></option></select><svg class="ic " aria-hidden="true"><use href="/assets/icons/sprite.svg#chevron-down"/></svg></label><button class="btn" id="all"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#square-check"/></svg><span data-t="all"></span></button><button class="btn" id="layout" aria-label="Layout"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#layout-grid"/></svg></button></div>
   <nav id="crumbs"></nav>
   <p id="note" role="status"></p>
-  <button class="btn primary" id="login" data-t="login" hidden></button>
+  <button class="btn primary" id="login" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#google-drive"/></svg><span data-t="login"></span></button>
   <ul id="list"></ul>
 </main>
 </div>
 <div id="bar" hidden></div>
 <a id="back" href="/" data-t="back"></a>
+<dialog id="fdlg"><form id="fform"><h2 data-t="newfolder"></h2><i class="tile k-dir" id="fpreview"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#folder-solid"/></svg></i><input type="text" id="fname" maxlength="200" autocomplete="off" required><fieldset><legend data-t="color"></legend><div id="swatches"></div></fieldset><div class="row"><button class="btn" type="button" id="fno" data-t="cancel"></button><button class="btn primary" data-t="create"></button></div></form></dialog>
 <dialog id="dlg"><h2 data-t="moveto"></h2><nav id="dcrumbs"></nav><ul id="dlist"></ul><div class="row"><button class="btn" id="dno" data-t="cancel"></button><button class="btn primary" id="dok" data-t="movehere"></button></div></dialog>
 </body>
 </html>
