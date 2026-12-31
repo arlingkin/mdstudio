@@ -4,14 +4,13 @@ const db = require('./_store');
 const n = require('./_notes');
 const { K } = n;
 
-// KEYS: banned, users, mine, note. ARGV: uid, max, slug, title, body, now
+// KEYS: banned, mine, note. ARGV: uid, max, slug, title, body, now
 const CREATE = `
 if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then return 'blocked' end
-if redis.call('SISMEMBER', KEYS[2], ARGV[1]) == 0 then return 'full' end
-if redis.call('SCARD', KEYS[3]) >= tonumber(ARGV[2]) then return 'limit' end
-if redis.call('EXISTS', KEYS[4]) == 1 then return 'taken' end
-redis.call('HSET', KEYS[4], 'o', ARGV[1], 't', ARGV[4], 'b', ARGV[5], 'm', ARGV[6])
-redis.call('SADD', KEYS[3], ARGV[3])
+if redis.call('SCARD', KEYS[2]) >= tonumber(ARGV[2]) then return 'limit' end
+if redis.call('EXISTS', KEYS[3]) == 1 then return 'taken' end
+redis.call('HSET', KEYS[3], 'o', ARGV[1], 't', ARGV[4], 'b', ARGV[5], 'm', ARGV[6])
+redis.call('SADD', KEYS[2], ARGV[3])
 return 'ok'`;
 // KEYS: banned, note. ARGV: uid, title, body, now
 const UPDATE = `
@@ -31,7 +30,7 @@ redis.call('SREM', KEYS[2], ARGV[3])
 redis.call('SREM', ARGV[4] .. o, ARGV[3])
 return 'ok'`;
 
-const STATUS = { ok: 200, blocked: 403, forbidden: 403, full: 403, limit: 403, missing: 404, taken: 409 };
+const STATUS = { ok: 200, blocked: 403, forbidden: 403, limit: 403, missing: 404, taken: 409 };
 const reply = (res, result, extra) => a.send(res, STATUS[result], result === 'ok' ? { ok: true, ...extra } : { error: result });
 const bad = (res, error, code = 400) => a.send(res, code, { error });
 
@@ -109,7 +108,7 @@ module.exports = async (req, res) => {
       let result = 'taken', chosen;
       for (let i = 0; i < (custom ? 1 : 3) && result === 'taken'; i++) {
         chosen = custom ? b.slug : n.randomSlug();
-        result = await db.run(CREATE, [K.banned, K.users, K.mine(me.id), K.note(chosen)], [me.id, n.MAX_NOTES, chosen, note.title, note.body, Date.now()]);
+        result = await db.run(CREATE, [K.banned, K.mine(me.id), K.note(chosen)], [me.id, n.MAX_NOTES, chosen, note.title, note.body, Date.now()]);
       }
       return reply(res, result, { slug: chosen });
     }
