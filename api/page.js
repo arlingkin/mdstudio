@@ -44,11 +44,11 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 ${body}
 </div></main>
 <footer class="legal-foot"><div class="lf-in">
-  <div class="ak-id">
-    <a href="https://arlingkin.vercel.app" rel="noopener" title="arlingkin.vercel.app"><img src="/assets/icons/arlingkin.svg" alt="arlingkin.vercel.app" width="36" height="36"></a>
-    <a class="ak-copy" href="https://github.com/arlingkin" rel="noopener">© 2026 arlingkin</a>
+  <div class="lf-meta">
+    <a class="lf-brand" href="https://arlingkin.vercel.app" rel="noopener" title="arlingkin.vercel.app"><img src="/assets/icons/arlingkin.svg" alt="arlingkin.vercel.app" width="32" height="32"></a>
+    <span><a href="https://github.com/arlingkin" rel="noopener">© 2026 arlingkin</a> · <a href="https://github.com/arlingkin/mdstudio/blob/main/LICENSE" rel="noopener">GNU GPL v3</a></span>
   </div>
-  <nav class="ak-nav" aria-label="Footer"><a href="https://arlingkin.vercel.app" rel="noopener" title="Website" aria-label="Website">${icon('globe')}</a><a href="https://github.com/arlingkin" rel="noopener" title="GitHub" aria-label="GitHub">${icon('github')}</a><a href="/privacy" title="Privacy / Privasi" aria-label="Privacy / Privasi">${icon('shield-check')}</a><a href="/terms" title="Terms / Ketentuan" aria-label="Terms / Ketentuan">${icon('file-text')}</a></nav>
+  <nav class="lf-nav" aria-label="Footer"><a href="/" title="Editor" aria-label="Editor">${icon('pencil')}</a><a href="/guide" title="Guide / Panduan" aria-label="Guide / Panduan">${icon('book-open')}</a><a href="/privacy" title="Privacy / Privasi" aria-label="Privacy / Privasi">${icon('shield-check')}</a><a href="/terms" title="Terms / Ketentuan" aria-label="Terms / Ketentuan">${icon('file-text')}</a><a href="https://arlingkin.vercel.app" title="Website arlingkin" aria-label="Website arlingkin" rel="noopener">${icon('globe')}</a><a href="https://github.com/arlingkin/mdstudio" title="Source code (GitHub)" aria-label="Source code (GitHub)" rel="noopener">${icon('github')}</a></nav>
 </div></footer>
 </body>
 </html>`;
@@ -65,7 +65,7 @@ const message = (res, code, en, id) => html(res, code, shell({ title: 'mdstudio'
 module.exports = async (req, res) => {
   try {
     const slug = new URL(req.url, 'http://x').searchParams.get('slug') || '';
-    const [body, stored] = n.validSlug(slug) ? await db.cmd('HMGET', n.K.note(slug), 'b', 't') : [];
+    const [body, stored, updated] = n.validSlug(slug) ? await db.cmd('HMGET', n.K.note(slug), 'b', 't', 'm') : [];
     if (!body) return message(res, 404, 'This note does not exist.', 'Catatan ini tidak ada.');
     const title = esc(stored || slug), desc = esc(plain(body).slice(0, 160) || 'mdstudio note');
     const origin = esc(a.origin(req));
@@ -79,8 +79,9 @@ module.exports = async (req, res) => {
 <meta name="twitter:card" content="summary_large_image">
 `;
     // "<" is escaped so note text can never close this data block.
-    const data = JSON.stringify({ slug, body }).replace(/</g, '\\u003c');
-    html(res, 200, shell({ title, head, body: `<article class="l-sec md-note" id="note"></article>
+    const data = JSON.stringify({ slug, body, updated: Number(updated) || 0 }).replace(/</g, '\\u003c');
+    html(res, 200, shell({ title, head, body: `<p class="note-date" id="note-date" hidden>${icon('calendar')}${both('Last updated', 'Terakhir diperbarui')} <time></time></p>
+<article class="l-sec md-note" id="note"></article>
 <noscript><p>${both('JavaScript is needed to show this note.', 'Perlu JavaScript untuk menampilkan catatan ini.')}</p></noscript>
 <p class="note-act"><button class="btn ib" type="button" id="copy" title="Copy link / Salin link" aria-label="Copy link / Salin link">${icon('link')}</button><button class="btn ib" type="button" id="report" title="Report / Laporkan" aria-label="Report / Laporkan">${icon('message-square-warning')}</button> <span id="report-msg" role="status"></span></p>
 <script type="application/json" id="note-data">${data}</script>` }));

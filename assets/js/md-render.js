@@ -10,3 +10,9 @@ window.renderNote = (el, body) => {
   el.querySelectorAll('img').forEach(x => { x.referrerPolicy = 'no-referrer'; x.loading = 'lazy'; });
   el.querySelectorAll('pre code').forEach(x => window.hljs?.highlightElement(x));
 };
+// DD-MM-YY in the viewer's time zone; empty for a missing timestamp.
+window.noteDate = ms => {
+  if (!ms) return '';
+  const d = new Date(ms), two = n => String(n).padStart(2, '0');
+  return two(d.getDate()) + '-' + two(d.getMonth() + 1) + '-' + two(d.getFullYear() % 100);
+};

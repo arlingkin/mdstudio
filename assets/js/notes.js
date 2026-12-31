@@ -51,7 +51,7 @@ const card = n => {
   const li = document.createElement('li'), main = document.createElement('a'), title = document.createElement('strong'), text = document.createElement('p'), foot = document.createElement('div'), meta = document.createElement('small');
   li.className = 'note-card'; main.href = '/' + n.slug;
   title.textContent = n.title || n.slug; text.textContent = plain(n.excerpt || '');
-  const date = n.updated ? new Date(n.updated).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const date = window.noteDate(n.updated);
   meta.textContent = '/' + n.slug + (date ? ', ' + date : '');
   main.append(title, text, meta);
   const open = document.createElement('a');

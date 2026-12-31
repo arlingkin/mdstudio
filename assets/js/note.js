@@ -3,9 +3,16 @@
 'use strict';
 const data = document.getElementById('note-data');
 if (!data) return;
-const { slug, body } = JSON.parse(data.textContent);
+const { slug, body, updated } = JSON.parse(data.textContent);
 const el = document.getElementById('note');
 window.renderNote(el, body);
+const stamp = window.noteDate(updated);
+if (stamp) {
+  const box = document.getElementById('note-date');
+  box.querySelector('time').textContent = stamp;
+  box.querySelector('time').dateTime = new Date(updated).toISOString();
+  box.hidden = false;
+}
 
 const copy = document.getElementById('copy');
 copy.addEventListener('click', async () => {
