@@ -62,8 +62,10 @@ const embedNotes = el => {
   const seen = new Set();
   el.querySelectorAll('p').forEach(p => {
     const slugs = paragraphSlugs(p);
-    if (!slugs || (seen.size >= EMBED_MAX && slugs.some(s => !seen.has(s)))) return;
+    if (!slugs) return;
     const fresh = [...new Set(slugs)].filter(s => !seen.has(s));
+    // Checked per paragraph total: each card costs one request, so one long block must not pass the cap.
+    if (seen.size + fresh.length > EMBED_MAX) return;
     fresh.forEach(s => seen.add(s));
     p.replaceWith(...fresh.map(noteCard));
   });
