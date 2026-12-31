@@ -13,6 +13,7 @@ const T = {
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
   sharedg:['Folder berbagi','Shared folders'], dropbin:['Lepas di sini: ke Sampah','Drop here to trash'], binned:['Dipindahkan ke Sampah','Moved to Trash'], nodel:['Bukan milikmu, tidak bisa dipindah ke Sampah','Not yours, it cannot be moved to Trash'],
   capup:['Batas kecepatan unggah','Upload speed limit'], capdown:['Batas kecepatan unduh','Download speed limit'], max:['Maks','Max'],
+  copylink:['Salin link','Copy link'], copied:['Link tersalin. Aksesnya mengikuti izin berbagi','Link copied. Access follows sharing permissions'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -374,14 +375,15 @@ function draw() {
   bar();
 }
 function bar() {
-  const ICONS = { rename: 'pencil', move: 'folder-input', del: 'trash-2', restore: 'refresh-cw', purge: 'trash-2' };
+  const ICONS = { rename: 'pencil', move: 'folder-input', del: 'trash-2', restore: 'refresh-cw', purge: 'trash-2', copylink: 'link' };
   const act = (k, fn) => { const b = el('button', '', 'btn ' + k); b.append(icon(ICONS[k]), el('span', t(k))); b.title = b.ariaLabel = t(k); b.onclick = fn; return b; };
   const n = sel.size, ids = topIds([...sel]), deep = ids.some(id => known.get(id)?.mimeType === FOLDER);
   const ask = k => t(k).replace('{n}', ids.length) + (deep ? ' ' + t('withall') : '');
   $('#bar').hidden = !n;
   $('#bar').replaceChildren(el('b', String(ids.length) + (deep ? ' + ' + t('inside') : ''), 'btn'), ...(view === 'trash'
     ? [act('restore', () => each(id => api(`${G}/files/${id}`, json('PATCH', { trashed: false })))), act('purge', () => confirm(ask('askpurge')) && each(id => api(`${G}/files/${id}`, { method: 'DELETE' }), ids))]
-    : [...(n === 1 && can(ids[0], 'canRename') ? [act('rename', rename)] : []), ...(ids.every(id => can(id, 'canMoveItemWithinDrive')) ? [act('move', openMove)] : []),
+    : [...(n === 1 && known.get(ids[0])?.webViewLink ? [act('copylink', () => navigator.clipboard.writeText(known.get(ids[0]).webViewLink).then(() => note(t('copied')), fail))] : []),
+      ...(n === 1 && can(ids[0], 'canRename') ? [act('rename', rename)] : []), ...(ids.every(id => can(id, 'canMoveItemWithinDrive')) ? [act('move', openMove)] : []),
       ...(ids.every(id => can(id, 'canTrash')) ? [act('del', () => confirm(ask('askdel')) && trash(ids))] : [])]));
 }
 async function each(fn, ids = [...sel]) {

@@ -748,10 +748,15 @@ const dirState = new Map(), sel = new Set();
 const RM_IC = '<svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#trash-2"/></svg>';
 let selMode = false;
 let mdOnly = LS.get('mdstudio-mdonly', '0') === '1';
-const visiblePaths = () => [...S.files.keys()].filter(p => !mdOnly || isMd(p));
+let query = '';
+const listed = p => (!mdOnly || isMd(p)) && (!query || p.toLowerCase().includes(query));
+const visiblePaths = () => [...S.files.keys()].filter(listed);
+// Extension shown as a small coloured tag before each file name; CSS picks the colour from the group.
+const EXT_GROUPS = [['doc', /^(md|markdown|mdx|txt)$/], ['code', /^(js|mjs|ts|jsx|tsx|py|sh|json|yml|yaml|toml)$/], ['web', /^(html|css|svg|xml)$/], ['img', /^(png|jpe?g|gif|webp|avif|ico)$/]];
+const extOf = name => { const i = name.lastIndexOf('.'); return i > 0 ? name.slice(i + 1).toLowerCase() : ''; };
 const under = pre => visiblePaths().filter(p => p.startsWith(pre + '/'));
 function syncSel() {
-  for (const p of sel) if (!S.files.has(p) || (mdOnly && !isMd(p))) sel.delete(p);
+  for (const p of sel) if (!S.files.has(p) || !listed(p)) sel.delete(p);
   $$('.pk', tree).forEach(c => {
     const l = c.dataset.prefix ? under(c.dataset.prefix) : [c.dataset.path], n = l.filter(p => sel.has(p)).length;
     c.checked = n > 0 && n === l.length;
@@ -794,6 +799,9 @@ function renderTree() {
         b.type = 'button';
         b.className = 'node' + (v === S.active ? ' on' : '') + (S.files.get(v).dirty ? ' dirty' : '') + (S.files.get(v).src.state === 'skipped' ? ' skip' : '');
         b.textContent = k;
+        const ext = extOf(k);
+        b.dataset.ext = ext === 'markdown' ? 'md' : ext.slice(0, 4) || '–';
+        b.dataset.group = EXT_GROUPS.find(g => g[1].test(ext))?.[0] || 'etc';
         b.title = v;
         b.dataset.path = v;
         const fr = document.createElement('button');
@@ -809,7 +817,7 @@ function renderTree() {
         const d = document.createElement('details'), s = document.createElement('summary'), np = pre ? pre + '/' + k : k;
         const lb = document.createElement('span'), rm = document.createElement('button');
         d.dataset.pre = np;
-        d.open = dirState.has(np) ? dirState.get(np) : np.split('/').length < 4 || (S.active || '').startsWith(np + '/');
+        d.open = !!query || (dirState.has(np) ? dirState.get(np) : np.split('/').length < 4 || (S.active || '').startsWith(np + '/'));
         lb.textContent = k;
         rm.type = 'button';
         rm.className = 'rm';
@@ -832,8 +840,9 @@ function renderTree() {
   else {
     const p = document.createElement('p');
     p.className = 'empty-tree';
-    p.textContent = t(S.files.size && mdOnly ? 'tree.nomd' : 'tree.empty');
-    if (S.files.size && mdOnly) {
+    p.textContent = t(query && S.files.size ? 'tree.nomatch' : S.files.size && mdOnly ? 'tree.nomd' : 'tree.empty');
+    if (query && S.files.size) { /* the search box is the way back */ }
+    else if (S.files.size && mdOnly) {
       const rb = document.createElement('button');
       rb.type = 'button';
       rb.className = 'btn tree-reset';
@@ -854,6 +863,12 @@ function renderTree() {
     tree.replaceChildren(p);
   }
   tree.classList.toggle('selecting', selMode);
+  tree.classList.toggle('finding', !!query);
+  const count = visiblePaths().length;
+  if (!S.files.size) { query = ''; $('#tree-q').value = ''; }
+  $('#tree-tools').hidden = !S.files.size;
+  $('#tree-n').textContent = count;
+  $('#btn-collapse').disabled = !tree.querySelector('details') || !!query;
   syncSel();
 }
 function loadEditor() {
@@ -1028,6 +1043,11 @@ tree.addEventListener('click', e => {
   else if (b) openTab(b.dataset.path);
 });
 $('#btn-mdonly').addEventListener('click', () => setMdOnly(!mdOnly, true));
+$('#tree-q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderTree(); });
+$('#btn-collapse').addEventListener('click', () => {
+  const dirs = [...tree.querySelectorAll('details')], open = !dirs.some(d => d.open);
+  for (const d of dirs) { d.open = open; dirState.set(d.dataset.pre, open); }
+});
 $('#btn-sel').addEventListener('click', () => setSel(!selMode));
 $('#btn-seldel').addEventListener('click', e => { if (removeArmed(e.currentTarget, [...sel])) setSel(false); });
 $('#btn-selall').addEventListener('click', () => {
