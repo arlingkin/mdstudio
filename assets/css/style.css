@@ -607,11 +607,20 @@ a.drive-manage[hidden] { display: none; }
 .side .n-list { list-style: none; margin: .25rem .5rem; padding: 0; display: grid; gap: .4rem; }
 .n-card { border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 .n-card:hover, .n-card:focus-within { border-color: var(--link); }
-.n-main { display: block; padding: .45rem .6rem; text-decoration: none; font: 12px/1.45 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.n-main { display: block; width: 100%; text-align: left; background: none; border: 0; cursor: pointer; padding: .45rem .6rem; text-decoration: none; font: 12px/1.45 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
 .n-main strong { display: block; color: var(--ink); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .n-main span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .n-link { display: flex; align-items: center; gap: .4rem; padding: 0 .3rem 0 .6rem; border-top: 1px solid var(--line-soft); font: 12px var(--font-mono); }
 .n-link a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); }
 .n-copy { min-width: 38px; min-height: 34px; background: none; border: 0; color: var(--faint); font: inherit; cursor: pointer; }
 .n-actions { display: flex; gap: .4rem; margin: .4rem .5rem .6rem; }
+.n-link { cursor: pointer; }
+.n-view { width: min(48rem, calc(100vw - 1.5rem)); max-height: 90dvh; margin: auto; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.n-view[open] { display: flex; flex-direction: column; }
+.n-view::backdrop { background: rgb(0 0 0 / .6); }
+.n-view-h { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; border-bottom: 1px solid var(--line-soft); }
+.n-view-h div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.n-view-h h2 { margin: 0; font-size: 1.05rem; }
+.n-view-url { font: 12px var(--font-mono); color: var(--link); }
+.n-view-b { min-height: 0; width: 100%; box-sizing: border-box; overflow: auto; padding: 1rem; }
 .n-go { flex: 1; justify-content: center; text-decoration: none; }
