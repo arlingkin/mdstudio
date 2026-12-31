@@ -381,7 +381,7 @@ function commands() {
   const c = [], f = MD.cur();
   const add = (icon, label, run, key, scope) => c.push({ icon, label: scope ? scope + ' · ' + label : label, run, key });
   const dev = t('sc.device'), drv = 'Drive', gh = 'GitHub';
-  add('file-plus', t('act.new'), click('btn-new'), '', dev);
+  add('file-plus', t('act.new'), click('btn-new'), 'Alt+N', dev);
   add('file-text', t('act.open'), click('btn-open'), 'Ctrl+O', dev);
   if (!$('#btn-folder').hidden) add('folder-open', t('act.folder'), click('btn-folder'), '', dev);
   if (f) add('save', t('act.todevice'), click('btn-save'), '', dev);
@@ -396,20 +396,20 @@ function commands() {
     add('git-commit-horizontal', t('gh.commit'), click('gh-commit'), '', gh);
     add('cloud-upload', t('gh.todrive'), click('gh-todrive'), '', gh);
   }
-  add('info', t('p.info'), () => toggleInfo(true));
+  add('info', t('p.info'), () => toggleInfo(true), 'Alt+I');
   if (f) add('trash-2', t('rm.file'), () => MD.remove([f.path]), '', t('info.ws'));
   if (f) { add('pencil', t('act.rename'), click('btn-rename'), 'F2', t('sc.file')); add('copy', t('act.copy'), click('btn-copy'), '', t('sc.file')); add('copy-plus', t('act.dup'), click('btn-dup'), '', t('sc.file')); }
   if (f) {
     add('save', t('act.save'), () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })), 'Ctrl+S');
     if (app.dataset.mode !== 'preview') add('lock', t('act.ro'), click('btn-ro'));
   }
-  add('pencil', t('mode.editor'), () => $('#modes [data-mode="editor"]').click());
-  add('columns-2', t('mode.split'), () => $('#modes [data-mode="split"]').click());
-  add('eye', t('mode.preview'), () => $('#modes [data-mode="preview"]').click());
+  add('pencil', t('mode.editor'), () => $('#modes [data-mode="editor"]').click(), 'Shift+E');
+  add('columns-2', t('mode.split'), () => $('#modes [data-mode="split"]').click(), 'Shift+S');
+  add('eye', t('mode.preview'), () => $('#modes [data-mode="preview"]').click(), 'Shift+P');
   add('sun-moon', t('act.theme'), click('btn-theme'));
-  add('palette', t('act.accent'), click('btn-accent'));
+  add('palette', t('act.accent'), click('btn-accent'), 'Alt+Shift+Space');
   add('filter', t('tree.mdonly'), () => MD.setMdOnly(!MD.isMdOnly(), true), '', t('tree.title'));
-  add('type', t(fmtHidden ? 'fmt.show' : 'fmt.hide'), () => setFmtHidden(!fmtHidden, true), '', t('p.fmt'));
+  add('type', t(fmtHidden ? 'fmt.show' : 'fmt.hide'), () => setFmtHidden(!fmtHidden, true), 'Alt+T', t('p.fmt'));
   add('languages', t('act.lang'), click('btn-lang'));
   if (!mq.matches) {
     add('panel-left', t('p.side'), () => setSide(app.classList.contains('side-off')), 'Ctrl+\\');
@@ -487,12 +487,32 @@ function toggleFocus() {
   if (on) MD.toast(t('p.focushint'));
 }
 
+/* view, file and look shortcuts */
+// e.code, not e.key: Alt and Shift change the typed character on some layouts.
+const VIEW_KEYS = { KeyE: 'editor', KeyS: 'split', KeyP: 'preview' };
+const typing = el => !!el.closest?.('input:not([type="checkbox"]):not([type="radio"]), textarea:not([readonly]), select, [contenteditable="true"]');
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.defaultPrevented || !pal.hidden) return;
+  const mod = e.ctrlKey || e.metaKey, alt = e.altKey && !mod, view = VIEW_KEYS[e.code];
+  let run;
+  // Plain Shift+letter is a capital while typing, so there it needs Alt as well.
+  if (view && !mod && e.shiftKey && (e.altKey || !typing(e.target))) run = () => $(`#modes [data-mode="${view}"]`).click();
+  // Browsers keep Ctrl+N and Ctrl+Shift+T for themselves in a normal tab; Alt+N and Alt+T always reach the page.
+  else if (e.code === 'KeyN' && !e.shiftKey && (mod ? !e.altKey : e.altKey)) run = click('btn-new');
+  else if (e.code === 'KeyT' && ((mod && e.shiftKey && !e.altKey) || (alt && !e.shiftKey))) run = () => setFmtHidden(!fmtHidden, true);
+  else if (e.code === 'Space' && alt && e.shiftKey) run = click('btn-accent');
+  else if (e.code === 'KeyI' && alt && !e.shiftKey) run = () => toggleInfo();
+  if (run) { e.preventDefault(); run(); }
+});
+
 /* global shortcuts */
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!pal.hidden) { closePal(); return; }
     body.classList.remove('focus');
     sheet(false);
+    // Leaving the editor makes Shift+E / S / P available.
+    if (e.target === ta) ta.blur();
     return;
   }
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
