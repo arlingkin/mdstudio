@@ -133,8 +133,10 @@ function setDriveAuth(on) {
 }
 async function driveToken(quiet) {
   if (tok && tok.exp > Date.now() + 30000) return tok.value;
+  // Internet first: only a server that actually answered can be blamed.
+  if (!navigator.onLine) throw new Error('offline');
   const r = await fetch('/api/auth/token', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } }).catch(() => null);
-  if (!r) throw new Error('nobackend');
+  if (!r) throw new Error('offline');
   if (r.status === 401) { setDriveAuth(false); if (!quiet) location.assign('/api/auth/login'); throw new Error('login'); }
   if (!r.ok) throw new Error(r.status === 500 ? 'nocfg' : 'nobackend');
   const j = await r.json();
@@ -201,8 +203,8 @@ const DriveSource = {
     return m;
   }
 };
-const EM = { nocfg: 'msg.nodrive', nobackend: 'msg.nobackend', login: 'msg.login', skip: 'msg.unsupported' };
-function errMsg(e) { return t(e.conflict ? 'msg.conflictno' : EM[e.message] || 'msg.err'); }
+const EM = { nocfg: 'msg.nodrive', nobackend: 'msg.nobackend', login: 'msg.login', offline: 'msg.offline', skip: 'msg.unsupported' };
+function errMsg(e) { return t(e.conflict ? 'msg.conflictno' : EM[e.message] || (navigator.onLine ? 'msg.err' : 'msg.offline')); }
 
 async function importLocal(path, handle) {
   handles.set(path, handle);
@@ -255,7 +257,7 @@ async function openDrive() {
   try {
     await driveToken();
     app.classList.add('tree-open');
-    if (!window.MD || !MD.driveUI) throw new Error('nobackend');
+    if (!window.MD || !MD.driveUI) throw new Error(navigator.onLine ? 'nobackend' : 'offline');
     await MD.driveUI.open();
   } catch (e) { toast(errMsg(e)); }
 }
@@ -1279,7 +1281,7 @@ const SAMPLE = {
     '## Troubleshooting',
     '',
     '- **Files disappeared:** browser data was cleared, or you were in a private window. Keep important files on Drive or GitHub.',
-    '- **Drive says backend not reachable:** sign-in needs the Vercel deployment, not a plain static server.',
+    '- **Drive says no internet connection:** check Wi-Fi or mobile data, then try again.',
     '- **Push says remote changed:** reload the repository, merge by hand, push again.',
     '- **Folder button missing:** your browser cannot open folders. Use `open`.',
     '- **Still the old version:** close the app fully and reopen it while online.',
@@ -1445,7 +1447,7 @@ const SAMPLE = {
     '## Pemecahan masalah',
     '',
     '- **Berkas hilang:** data browser terhapus, atau Anda memakai jendela privat. Simpan berkas penting di Drive atau GitHub.',
-    '- **Drive menyatakan backend tidak terjangkau:** login membutuhkan deployment Vercel, bukan server statis biasa.',
+    '- **Drive menyatakan tidak ada koneksi internet:** periksa Wi-Fi atau data seluler, lalu coba lagi.',
     '- **Push menyatakan remote berubah:** muat ulang repositori, gabungkan manual, push lagi.',
     '- **Tombol folder tidak ada:** browser Anda tidak bisa membuka folder. Pakai `buka`.',
     '- **Masih versi lama:** tutup aplikasi sepenuhnya lalu buka lagi saat online.',

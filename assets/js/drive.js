@@ -8,6 +8,7 @@ const T = {
   mine:['Drive saya','My Drive'], trash:['Sampah','Trash'], upload:['Unggah','Upload'], newfolder:['Folder baru','New folder'], byname:['Nama','Name'], bydate:['Terbaru','Newest'], bysize:['Ukuran','Size'],
   all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'], create:['Buat','Create'], color:['Warna folder','Folder colour'],
   rename:['Ubah nama','Rename'], move:['Pindah','Move'], del:['Ke sampah','Trash'], restore:['Pulihkan','Restore'], purge:['Hapus permanen','Delete forever'], search:['Cari di folder ini','Search this folder'],
+  offline:['Tidak ada koneksi internet. Periksa jaringan lalu coba lagi','No internet connection. Check your network and try again'], down:['Layanan Drive sedang bermasalah. Coba lagi sebentar','Drive service is unavailable. Try again shortly'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
 };
@@ -23,6 +24,7 @@ let palette = ['#ac725e','#d06b64','#f83a22','#fa573c','#ff7537','#ffad46','#42d
 
 async function token() {
   if (tok && tok.exp > Date.now() + 30000) return tok.value;
+  if (!navigator.onLine) throw new Error('offline');
   const r = await fetch('/api/auth/token', { method: 'POST', headers: { 'X-Requested-With': 'mdstudio' } });
   if (r.status === 401) { $('#login').hidden = false; document.body.classList.add('out'); throw new Error('login'); }
   if (!r.ok) throw new Error('auth ' + r.status);
@@ -37,7 +39,9 @@ async function api(url, o = {}) {
 }
 const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const note = s => { $('#note').textContent = s; };
-const fail = e => note(t('fail') + e.message);
+// Internet first (a failed or timed-out fetch counts), then our own server.
+const why = e => !navigator.onLine || e.name === 'TypeError' || e.name === 'TimeoutError' ? t('offline') : /^auth /.test(e.message) ? t('down') : t('fail') + e.message;
+const fail = e => note(why(e));
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const icon = n => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS(s.namespaceURI, 'use');
@@ -125,7 +129,7 @@ async function biggest() {
       a.href = x.webViewLink; a.target = '_blank'; a.rel = 'noopener'; a.title = x.name;
       a.append(mark(x), el('span', x.name), el('small', size(x.quotaBytesUsed))); li.append(a); return li;
     }) : [el('li', t('empty'))]));
-  } catch (e) { ul.replaceChildren(el('li', t('fail') + e.message)); }
+  } catch (e) { ul.replaceChildren(el('li', why(e))); }
 }
 async function load() {
   const n = ++seq;
@@ -142,7 +146,7 @@ async function load() {
       r.forEach(x => { x.count = c.get(x.id); });
       $('#list').classList.remove('enter'); draw();
     }).catch(() => {});
-  } catch (e) { if (n === seq) fail(e); }
+  } catch (e) { if (n === seq) { $('#list').replaceChildren(); fail(e); } }
 }
 const busy = on => document.body.classList.toggle('busy', on);
 const refresh = () => Promise.all([load(), quota().catch(fail)]);
@@ -216,7 +220,7 @@ async function fetchKids(id) {
     draw();
   } catch (e) {
     // Counts are optional; only a failed listing is shown.
-    if (n === seq && !state.items) { state.error = e.message; draw(); }
+    if (n === seq && !state.items) { state.error = why(e); draw(); }
   }
 }
 function toggle(id) {
@@ -263,7 +267,7 @@ function card(x, path = []) {
 function branch(x, path) {
   if (!kids.has(x.id)) fetchKids(x.id);
   const { items: rows, error } = kids.get(x.id), ul = el('ul', '', 'branch');
-  ul.append(...(rows?.length ? order(rows).map(y => card(y, path)) : [el('li', rows ? t('empty') : error ? t('fail') + error : t('loading'), 'leaf')]));
+  ul.append(...(rows?.length ? order(rows).map(y => card(y, path)) : [el('li', rows ? t('empty') : error ? error : t('loading'), 'leaf')]));
   return ul;
 }
 function draw() {
@@ -321,7 +325,7 @@ async function pick(st) {
     const dirs = (await list(inside(st.at(-1).id) + ` and mimeType='${FOLDER}'`)).filter(x => !sel.has(x.id));
     if (st !== dstack) return;
     $('#dlist').replaceChildren(...dirs.map(x => { const li = el('li'), b = el('button', '', 'name'); b.append(mark(x), el('span', x.name)); b.onclick = () => pick([...st, x]); li.append(b); return li; }));
-  } catch (e) { $('#dlist').replaceChildren(el('li', t('fail') + e.message)); }
+  } catch (e) { $('#dlist').replaceChildren(el('li', why(e))); }
 }
 function openMove() { $('#dlg').showModal(); pick([root()]); }
 // Resumable upload so large files are not held in one multipart body.
@@ -376,7 +380,8 @@ async function typewriter(box, ghost) {
 typewriter($('.search'), $('.ghost'));
 $('#sort').onchange = () => { draw(); animate(); };
 $('#big').ontoggle = biggest;
-$('#login').onclick = () => location.assign('/api/auth/login?back=drive');
+$('#login').onclick = () => navigator.onLine ? location.assign('/api/auth/login?back=drive') : note(t('offline'));
+addEventListener('online', refresh);
 $('#all').onclick = () => { const s = shown(); sel = new Set(s.every(x => sel.has(x.id)) ? [] : s.map(x => x.id)); draw(); };
 const views = $('.views'), glide = $('.glide');
 function setView(v) {
