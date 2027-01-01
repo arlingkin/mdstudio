@@ -130,6 +130,29 @@ function setDriveAuth(on) {
   const key = on ? 'w.drive.go' : 'w.drive.login';
   document.querySelectorAll('[data-i18n="w.drive.go"], [data-i18n="w.drive.login"]').forEach(el => { el.dataset.i18n = key; el.textContent = t(key); });
   document.querySelectorAll('.drive-manage').forEach(el => { el.hidden = !on; });
+  if (!on) showDriveMail('');
+  else if ($('#dx-mail')?.hidden) loadDriveMail();
+}
+// Account shown in the sidebar Drive header, mirroring the Notes header.
+function showDriveMail(email) {
+  const el = $('#dx-mail');
+  if (!el) return;
+  el.textContent = el.title = email;
+  el.hidden = !email;
+}
+let mailBusy = false;
+async function loadDriveMail() {
+  if (mailBusy) return;
+  mailBusy = true;
+  try {
+    const r = await dapi(G + '/about?fields=user(emailAddress)', { signal: AbortSignal.timeout(10000) });
+    const email = (await r.json()).user?.emailAddress || '';
+    if (tok) showDriveMail(email); // signed out while the request was in flight
+  } catch (e) {
+    console.warn('drive account lookup failed', e.message);
+  } finally {
+    mailBusy = false;
+  }
 }
 async function driveToken(quiet) {
   if (tok && tok.exp > Date.now() + 30000) return tok.value;
