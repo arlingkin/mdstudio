@@ -96,6 +96,10 @@
       "destination": "/api/og-note"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
       "source": "/:slug([a-z0-9-]{3,40})",
       "destination": "/api/page?slug=:slug"
     }
