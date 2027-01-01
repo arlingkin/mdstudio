@@ -7,6 +7,7 @@ const EN = ls('lang', /^id/i.test(navigator.language) ? 'id' : 'en') !== 'id';
 const T = {
   mine:['Drive saya','My Drive'], trash:['Sampah','Trash'], upload:['Unggah','Upload'], newfolder:['Folder baru','New folder'], byname:['Nama','Name'], bydate:['Terbaru','Newest'], bysize:['Ukuran','Size'],
   all:['Pilih semua','Select all'], login:['Masuk dengan Google','Sign in with Google'], back:['← Kembali','← Back'], moveto:['Pindahkan ke','Move to'], movehere:['Pindah ke sini','Move here'], cancel:['Batal','Cancel'], create:['Buat','Create'], color:['Warna folder','Folder colour'],
+  sort:['Urutkan','Sort'], layout:['Tata letak','Layout'],
   rename:['Ubah nama','Rename'], move:['Pindah','Move'], del:['Ke sampah','Trash'], restore:['Pulihkan','Restore'], purge:['Hapus permanen','Delete forever'], search:['Cari di folder ini','Search this folder'],
   offline:['Tidak ada koneksi internet. Periksa jaringan lalu coba lagi','No internet connection. Check your network and try again'], down:['Layanan Drive sedang bermasalah. Coba lagi sebentar','Drive service is unavailable. Try again shortly'],
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
@@ -449,7 +450,8 @@ addEventListener('storage', syncTheme);
 addEventListener('pageshow', syncTheme);
 document.documentElement.lang = EN ? 'en' : 'id';
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
-$('#q').placeholder = t('search');
+$('#q').placeholder = t('search'); $('#q').ariaLabel = t('search');
+$('#sort').ariaLabel = t('sort'); $('#layout').ariaLabel = t('layout');
 const setLayout = v => { $('#list').dataset.layout = v; $('#layout').replaceChildren(icon(v === 'grid' ? 'list' : 'layout-grid')); try { localStorage.setItem('mdstudio-drive-tree-layout', v); } catch {} };
 setLayout(ls('drive-tree-layout', 'list'));
 $('#layout').onclick = () => {
