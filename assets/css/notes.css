@@ -60,7 +60,7 @@ html[lang="en"] .bar a.make [data-l="id"], html[lang="id"] .bar a.make [data-l="
 .reader .note-act { justify-content: flex-end; }
 .note-date { display: flex; justify-content: flex-end; align-items: center; gap: .4rem; margin: 0 0 -.5rem; font: 12px var(--font-mono); }
 .legal .note-date { color: var(--faint); }
-.notes-row #submit { order: 1; }
+.notes-row #submit, .notes-row #submit-hidden { order: 1; }
 .notes-row small { margin: 0 auto 0 0; }
 .notes-row #cancel { order: 1; }
 
@@ -95,3 +95,7 @@ html[lang="en"] .bar a.make [data-l="id"], html[lang="id"] .bar a.make [data-l="
   .notes-page .l-sec { padding: .75rem; }
   .notes-page .legal { padding-inline: .6rem; }
 }
+.n-modes { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .4rem 0 0; font: 11px var(--font-mono); color: var(--faint); }
+.n-modes { column-gap: .8rem; }
+.n-modes > span { display: inline-flex; align-items: center; gap: .3rem; }
+.note-card small .ic { width: 12px; height: 12px; vertical-align: -2px; }

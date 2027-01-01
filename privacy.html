@@ -77,7 +77,7 @@
 <li>Signing in at <a href="/notes">/notes</a> uses Google with the <code>openid email</code> scope only, separate from Google Drive access.</li>
 <li>Accounts are identified by a keyed one-way hash (HMAC) of your email. We also store the email itself, encrypted, with your last sign-in time, so the admin can moderate notes and email you about them. An encrypted cookie <code>ms_notes</code> keeps you signed in for 30 days.</li>
 <li>Notices are sent through an email provider (Brevo) or the admin's own mail app. To have your stored email and notes erased, ask the admin.</li>
-<li>Note titles and text are stored in our key-value database (Upstash Redis) and are <b>public</b>: anyone can read them, and search engines can find and index them. Deleting a note removes it here, but search engines may keep a copy for a while. Do not put secrets in them.</li>
+<li>Note titles and text are stored in our key-value database (Upstash Redis) and are <b>public</b>: anyone can read them, and search engines can find and index them unless you publish with the no-index button. Deleting a note removes it here, but search engines may keep a copy for a while. Do not put secrets in them.</li>
 <li>Reports and rate limits keep a keyed hash of the reporter IP address or account, not the address itself.</li>
 <li>Delete a note at any time from /notes. The admin can take down, restore or remove notes, block accounts and erase account data, and keeps a log of these actions.</li>
 <li>A note page shows when the note was last updated. It never shows who wrote it.</li>
@@ -122,7 +122,7 @@
 <li>Masuk di <a href="/notes">/notes</a> memakai Google dengan scope <code>openid email</code> saja, terpisah dari akses Google Drive.</li>
 <li>Akun dikenali lewat hash satu arah berkunci (HMAC) dari emailmu. Emailnya juga kami simpan dalam bentuk terenkripsi, beserta waktu masuk terakhir, supaya admin bisa memoderasi catatan dan mengirimimu email soal itu. Cookie terenkripsi <code>ms_notes</code> menjaga sesi selama 30 hari.</li>
 <li>Pemberitahuan dikirim lewat penyedia email (Brevo) atau aplikasi email admin. Untuk menghapus email tersimpan dan catatanmu, mintalah ke admin.</li>
-<li>Judul dan isi catatan disimpan di database key-value kami (Upstash Redis) dan <b>bersifat publik</b>: siapa pun bisa membacanya, dan mesin pencari bisa menemukan serta mengindeksnya. Menghapus catatan menghapusnya di sini, tetapi mesin pencari bisa menyimpan salinannya beberapa waktu. Jangan menaruh rahasia di dalamnya.</li>
+<li>Judul dan isi catatan disimpan di database key-value kami (Upstash Redis) dan <b>bersifat publik</b>: siapa pun bisa membacanya, dan mesin pencari bisa menemukan serta mengindeksnya, kecuali diterbitkan dengan tombol tanpa indeks. Menghapus catatan menghapusnya di sini, tetapi mesin pencari bisa menyimpan salinannya beberapa waktu. Jangan menaruh rahasia di dalamnya.</li>
 <li>Laporan dan pembatas frekuensi menyimpan hash berkunci dari alamat IP pelapor atau akun, bukan alamatnya.</li>
 <li>Catatan bisa dihapus kapan saja di /notes. Admin bisa menurunkan, memulihkan, atau menghapus catatan, memblokir akun, dan menghapus data akun, serta menyimpan riwayat tindakan itu.</li>
 <li>Halaman catatan menampilkan tanggal terakhir diperbarui. Penulisnya tidak pernah ditampilkan.</li>

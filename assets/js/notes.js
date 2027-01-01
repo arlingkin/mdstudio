@@ -5,13 +5,13 @@
 const $ = id => document.getElementById(id);
 const MAX_BYTES = 50 * 1024;
 const T = {
-  en: { login: 'Sign in with Google', intro: 'Sign in with your email to publish Markdown notes. Anyone with the link can read them.', failed: 'Sign-in failed. Please try again.', title: 'Title (optional)', slug: 'Link (empty = random)', body: 'Markdown', create: 'Publish', save: 'Save changes', cancel: 'Cancel', mine: 'My notes', none: 'No notes yet.', edit: 'Edit', del: 'Delete', open: 'Open', copy: 'Copy link', preview: 'Preview', bold: 'Bold', italic: 'Italic', heading: 'Heading', quote: 'Quote', ul: 'Bullet list', ol: 'Numbered list', task: 'Task list', code: 'Code', link: 'Link', image: 'Image', table: 'Table', logout: 'Sign out', confirm: 'Tap again to delete', saved: 'Saved:', done: 'Done.', down: 'Taken down',
+  en: { login: 'Sign in with Google', intro: 'Sign in with your email to publish Markdown notes. Anyone with the link can read them.', failed: 'Sign-in failed. Please try again.', title: 'Title (optional)', slug: 'Link (empty = random)', body: 'Markdown', create: 'Publish, shown in search engines', createH: 'Publish without indexing', save: 'Save, shown in search engines', saveH: 'Save without indexing', mIndex: 'in search engines', mHidden: 'link only, no index', cancel: 'Cancel', mine: 'My notes', none: 'No notes yet.', edit: 'Edit', del: 'Delete', open: 'Open', copy: 'Copy link', preview: 'Preview', bold: 'Bold', italic: 'Italic', heading: 'Heading', quote: 'Quote', ul: 'Bullet list', ol: 'Numbered list', task: 'Task list', code: 'Code', link: 'Link', image: 'Image', table: 'Table', logout: 'Sign out', confirm: 'Tap again to delete', saved: 'Saved:', done: 'Done.', down: 'Taken down',
     e_taken: 'That link is already in use.', e_slug: 'Invalid or reserved link (3–40 of a-z, 0-9, -).', e_limit: 'You reached 20 notes.', e_big: 'Note is larger than 50 KB.', e_empty: 'The note is empty.', e_rate: 'Too many attempts. Wait a while.', e_blocked: 'This account is blocked.', e_forbidden: 'Not allowed.', e_missing: 'Note not found.', e_login: 'Please sign in again.', e_fail: 'Something went wrong. Try again.' },
-  id: { login: 'Masuk dengan Google', intro: 'Masuk dengan email untuk menerbitkan catatan Markdown. Siapa pun yang punya link bisa membacanya.', failed: 'Gagal masuk. Coba lagi.', title: 'Judul (opsional)', slug: 'Link (kosong = acak)', body: 'Markdown', create: 'Terbitkan', save: 'Simpan perubahan', cancel: 'Batal', mine: 'Catatan saya', none: 'Belum ada catatan.', edit: 'Edit', del: 'Hapus', open: 'Buka', copy: 'Salin link', preview: 'Pratinjau', bold: 'Tebal', italic: 'Miring', heading: 'Judul', quote: 'Kutipan', ul: 'Daftar', ol: 'Daftar bernomor', task: 'Daftar tugas', code: 'Kode', link: 'Link', image: 'Gambar', table: 'Tabel', logout: 'Keluar', confirm: 'Ketuk lagi untuk menghapus', saved: 'Tersimpan:', done: 'Selesai.', down: 'Diturunkan',
+  id: { login: 'Masuk dengan Google', intro: 'Masuk dengan email untuk menerbitkan catatan Markdown. Siapa pun yang punya link bisa membacanya.', failed: 'Gagal masuk. Coba lagi.', title: 'Judul (opsional)', slug: 'Link (kosong = acak)', body: 'Markdown', create: 'Terbitkan, tampil di mesin pencari', createH: 'Terbitkan tanpa indeks', save: 'Simpan, tampil di mesin pencari', saveH: 'Simpan tanpa indeks', mIndex: 'masuk mesin pencari', mHidden: 'hanya link, tanpa indeks', cancel: 'Batal', mine: 'Catatan saya', none: 'Belum ada catatan.', edit: 'Edit', del: 'Hapus', open: 'Buka', copy: 'Salin link', preview: 'Pratinjau', bold: 'Tebal', italic: 'Miring', heading: 'Judul', quote: 'Kutipan', ul: 'Daftar', ol: 'Daftar bernomor', task: 'Daftar tugas', code: 'Kode', link: 'Link', image: 'Gambar', table: 'Tabel', logout: 'Keluar', confirm: 'Ketuk lagi untuk menghapus', saved: 'Tersimpan:', done: 'Selesai.', down: 'Diturunkan',
     e_taken: 'Link itu sudah terpakai.', e_slug: 'Link tidak valid atau dicadangkan (3–40 huruf a-z, 0-9, -).', e_limit: 'Sudah mencapai 20 catatan.', e_big: 'Catatan lebih dari 50 KB.', e_empty: 'Catatan masih kosong.', e_rate: 'Terlalu sering. Tunggu sebentar.', e_blocked: 'Akun ini diblokir.', e_forbidden: 'Tidak diizinkan.', e_missing: 'Catatan tidak ditemukan.', e_login: 'Silakan masuk lagi.', e_fail: 'Terjadi kesalahan. Coba lagi.' }
 };
 const t = k => T[document.documentElement.lang === 'id' ? 'id' : 'en'][k];
-let editing = null, data = null, status = null;
+let editing = null, editingHidden = false, data = null, status = null;
 
 const api = async (action, extra) => {
   try {
@@ -49,6 +49,7 @@ const card = n => {
   title.textContent = n.title || n.slug; text.textContent = plain(n.excerpt || '');
   const date = window.noteDate(n.updated);
   meta.textContent = '/' + n.slug + (date ? ', ' + date : '');
+  if (n.hidden) { meta.append(' ', icon('eye-off')); meta.title = t('mHidden'); }
   main.append(title, text, meta);
   if (n.taken) {
     const down = document.createElement('small');
@@ -83,13 +84,13 @@ const format = kind => {
   }
   el.focus(); size();
 };
-const reset = () => { editing = null; $('form').reset(); $('slug').disabled = false; preview(false); size(); labels(); };
+const reset = () => { editing = null; editingHidden = false; $('form').reset(); $('slug').disabled = false; preview(false); size(); labels(); };
 
 const remove = async slug => { const r = await api('delete', { slug }); say(r.error ? 'e_' + r.error : 'done'); if (!r.error && editing === slug) reset(); await load(); };
 const edit = async slug => {
   const r = await api('get', { slug });
   if (r.error) return say('e_' + r.error);
-  editing = slug; $('title').value = r.title || ''; $('slug').value = slug; $('slug').disabled = true; $('body').value = r.body; preview(false); size(); labels(); $('form').scrollIntoView();
+  editing = slug; editingHidden = !!r.hidden; $('title').value = r.title || ''; $('slug').value = slug; $('slug').disabled = true; $('body').value = r.body; preview(false); size(); labels(); $('form').scrollIntoView();
 };
 
 const labels = () => {
@@ -97,7 +98,10 @@ const labels = () => {
   $('title').placeholder = t('title'); $('slug').placeholder = t('slug'); $('body').placeholder = t('body');
   document.querySelectorAll('[data-tip]').forEach(x => tip(x, t(x.dataset.tip)));
   tip($('submit'), t(editing ? 'save' : 'create'));
-  $('submit').replaceChildren(icon(editing ? 'save' : 'rocket'));
+  tip($('submit-hidden'), t(editing ? 'saveH' : 'createH'));
+  // The highlighted button is the note's current mode.
+  $('submit').classList.toggle('primary', !editingHidden);
+  $('submit-hidden').classList.toggle('primary', editingHidden);
   $('cancel').hidden = !editing;
   paintStatus();
 };
@@ -123,17 +127,20 @@ const load = async () => {
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
-  $('submit').disabled = true;
-  const note = { title: $('title').value, body: $('body').value, slug: $('slug').value.trim().toLowerCase() };
+  const send = [$('submit'), $('submit-hidden')];
+  send.forEach(b => { b.disabled = true; });
+  const note = { title: $('title').value, body: $('body').value, slug: $('slug').value.trim().toLowerCase(), hidden: e.submitter?.dataset.mode === 'noindex' };
   const r = new TextEncoder().encode(note.body).length > MAX_BYTES ? { error: 'big' } : await api(editing ? 'update' : 'create', note);
-  $('submit').disabled = false;
+  send.forEach(b => { b.disabled = false; });
   if (r.error) return say('e_' + r.error);
   reset(); say('saved', r.slug); await load();
 });
 $('body').addEventListener('input', size);
 $('preview-btn').addEventListener('click', () => preview($('preview').hidden));
 document.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => format(b.dataset.md)));
-$('submit').addEventListener('click', () => preview(false));
+for (const id of ['submit', 'submit-hidden']) $(id).addEventListener('click', () => preview(false));
+// Enter in a one-line field would press the first button and silently pick "indexed".
+for (const id of ['title', 'slug']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 $('cancel').addEventListener('click', reset);
 $('logout').addEventListener('click', async () => { await api('logout'); location.replace('/notes'); });
 new MutationObserver(paint).observe(document.documentElement, { attributeFilter: ['lang'] });

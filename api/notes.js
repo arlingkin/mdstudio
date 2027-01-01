@@ -5,21 +5,23 @@ const n = require('./_notes');
 const admin = require('./_admin');
 const { K } = n;
 
-// KEYS: banned, mine, note. ARGV: uid, max, slug, title, body, now
+// KEYS: banned, mine, note. ARGV: uid, max, slug, title, body, now, noindex ('1', '0' or '')
 const CREATE = `
 if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then return 'blocked' end
 if redis.call('SCARD', KEYS[2]) >= tonumber(ARGV[2]) then return 'limit' end
 if redis.call('EXISTS', KEYS[3]) == 1 then return 'taken' end
 redis.call('HSET', KEYS[3], 'o', ARGV[1], 't', ARGV[4], 'b', ARGV[5], 'm', ARGV[6])
+if ARGV[7] == '1' then redis.call('HSET', KEYS[3], 'h', '1') end
 redis.call('SADD', KEYS[2], ARGV[3])
 return 'ok'`;
-// KEYS: banned, note. ARGV: uid, title, body, now
+// KEYS: banned, note. ARGV: uid, title, body, now, noindex ('' keeps the stored mode)
 const UPDATE = `
 if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then return 'blocked' end
 local o = redis.call('HGET', KEYS[2], 'o')
 if not o then return 'missing' end
 if o ~= ARGV[1] then return 'forbidden' end
 redis.call('HSET', KEYS[2], 't', ARGV[2], 'b', ARGV[3], 'm', ARGV[4])
+if ARGV[5] ~= '' then redis.call('HSET', KEYS[2], 'h', ARGV[5]) end
 return 'ok'`;
 
 const STATUS = { ok: 200, blocked: 403, forbidden: 403, limit: 403, missing: 404, taken: 409 };
@@ -34,6 +36,9 @@ const content = b => {
   const title = (typeof b.title === 'string' && b.title.trim()) || (heading && heading[1].trim()) || '';
   return { title: title.slice(0, n.MAX_TITLE), body: b.body };
 };
+
+// Older cached clients send no flag.
+const noindex = b => typeof b.hidden === 'boolean' ? (b.hidden ? '1' : '0') : '';
 
 const report = async (req, res, slug) => {
   const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
@@ -50,8 +55,8 @@ const emailOf = async me => a.open(await db.cmd('HGET', K.emails, me.id) || '') 
 const list = async (res, me) => {
   const slugs = await db.cmd('SMEMBERS', K.mine(me.id));
   // Only the first 400 bytes of each body leave Redis, enough for a preview.
-  const rows = await db.pipeline(slugs.map(s => ['EVAL', `local v = redis.call('HMGET', KEYS[1], 't', 'm', 'b', 'x', 'xr') return {v[1], v[2], string.sub(v[3] or '', 1, 400), v[4], v[5]}`, 1, K.note(s)]));
-  const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]), excerpt: rows[i][2], taken: !!rows[i][3], reason: rows[i][4] || '' })).sort((x, y) => y.updated - x.updated);
+  const rows = await db.pipeline(slugs.map(s => ['EVAL', `local v = redis.call('HMGET', KEYS[1], 't', 'm', 'b', 'x', 'xr', 'h') return {v[1], v[2], string.sub(v[3] or '', 1, 400), v[4], v[5], v[6]}`, 1, K.note(s)]));
+  const notes = slugs.map((slug, i) => ({ slug, title: rows[i][0] || '', updated: Number(rows[i][1]), excerpt: rows[i][2], taken: !!rows[i][3], reason: rows[i][4] || '', hidden: rows[i][5] === '1' })).sort((x, y) => y.updated - x.updated);
   const blocked = !!await db.cmd('SISMEMBER', K.banned, me.id);
   a.send(res, 200, { notes, max: n.MAX_NOTES, admin: me.admin, blocked, email: await emailOf(me) });
 };
@@ -83,23 +88,23 @@ module.exports = async (req, res) => {
       let result = 'taken', chosen;
       for (let i = 0; i < (custom ? 1 : 3) && result === 'taken'; i++) {
         chosen = custom ? b.slug : n.randomSlug();
-        result = await db.run(CREATE, [K.banned, K.mine(me.id), K.note(chosen)], [me.id, n.MAX_NOTES, chosen, note.title, note.body, Date.now()]);
+        result = await db.run(CREATE, [K.banned, K.mine(me.id), K.note(chosen)], [me.id, n.MAX_NOTES, chosen, note.title, note.body, Date.now(), noindex(b)]);
       }
       return reply(res, result, { slug: chosen });
     }
 
     if (!n.validSlug(slug)) return bad(res, 'slug');
     if (action === 'get') {
-      const [o, t, body] = await db.cmd('HMGET', K.note(slug), 'o', 't', 'b');
+      const [o, t, body, h] = await db.cmd('HMGET', K.note(slug), 'o', 't', 'b', 'h');
       if (!o) return bad(res, 'missing', 404);
-      return o === me.id ? a.send(res, 200, { title: t, body }) : bad(res, 'forbidden', 403);
+      return o === me.id ? a.send(res, 200, { title: t, body, hidden: h === '1' }) : bad(res, 'forbidden', 403);
     }
     if (action === 'update') {
       const note = content(b);
       if (!note) return bad(res, 'empty');
       if (note.big) return bad(res, 'big', 413);
       if (!await n.allow('update', me.id, 30, 600)) return bad(res, 'rate', 429);
-      return reply(res, await db.run(UPDATE, [K.banned, K.note(slug)], [me.id, note.title, note.body, Date.now()]), { slug });
+      return reply(res, await db.run(UPDATE, [K.banned, K.note(slug)], [me.id, note.title, note.body, Date.now(), noindex(b)]), { slug });
     }
     if (action === 'delete') {
       const owner = me.admin ? await db.cmd('HGET', K.note(slug), 'o') : null;

@@ -1,5 +1,5 @@
 // GET /:slug (rewrite) -> note rendered on the server with SEO/Open Graph tags; the browser re-renders it in place.
-// Never cached, so takedowns apply at once. Only live notes are indexable. No owner data reaches the response.
+// Never cached, so takedowns apply at once. Only live notes not marked noindex are indexable. No owner data reaches the response.
 const a = require('./_auth');
 const db = require('./_store');
 const n = require('./_notes');
@@ -72,7 +72,8 @@ const message = (res, code, en, id) => html(res, code, shell({ title: 'mdstudio'
 module.exports = async (req, res) => {
   try {
     const slug = new URL(req.url, 'http://x').searchParams.get('slug') || '';
-    const [body, stored, updated, taken] = n.validSlug(slug) ? await db.cmd('HMGET', n.K.note(slug), 'b', 't', 'm', 'x') : [];
+    const [body, stored, updated, taken, hidden] = n.validSlug(slug) ? await db.cmd('HMGET', n.K.note(slug), 'b', 't', 'm', 'x', 'h') : [];
+    const robots = hidden === '1' ? NOINDEX : INDEX;
     // The takedown reason is for the owner and admin only.
     if (body && taken) return message(res, 410, 'This note was taken down.', 'Catatan ini sudah diturunkan.');
     if (!body) return message(res, 404, 'This note does not exist.', 'Catatan ini tidak ada.');
@@ -94,15 +95,15 @@ module.exports = async (req, res) => {
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${desc}">
 <meta name="twitter:image" content="${card}">
-<link rel="canonical" href="${origin}/${slug}">
+${hidden === '1' ? '' : `<link rel="canonical" href="${origin}/${slug}">
 ${stamps(updated)}<script type="application/ld+json">${jsonLd({ headline: stored || slug, url: a.origin(req) + '/' + slug, image: `${a.origin(req)}/og-note.png?slug=${slug}`, updated })}</script>
-`;
+`}`;
     // "<" is escaped so note text can never close this data block.
     const data = JSON.stringify({ slug, body, updated: Number(updated) || 0 }).replace(/</g, '\\u003c');
-    html(res, 200, shell({ title, head, robots: INDEX, body: `<p class="note-date" id="note-date" hidden>${icon('calendar')}${both('Last updated', 'Terakhir diperbarui')} <time></time></p>
+    html(res, 200, shell({ title, head, robots, body: `<p class="note-date" id="note-date" hidden>${icon('calendar')}${both('Last updated', 'Terakhir diperbarui')} <time></time></p>
 <article class="l-sec md-note" id="note">${md.render(body)}</article>
 <p class="note-act"><button class="btn ib" type="button" id="copy" title="Copy link / Salin link" aria-label="Copy link / Salin link">${icon('link')}</button><button class="btn ib" type="button" id="report" title="Report / Laporkan" aria-label="Report / Laporkan">${icon('message-square-warning')}</button> <span id="report-msg" role="status"></span></p>
-<script type="application/json" id="note-data">${data}</script>` }), INDEX);
+<script type="application/json" id="note-data">${data}</script>` }), robots);
   } catch (e) {
     console.error('api/page failed:', e.message);
     message(res, 502, 'Notes are unavailable right now.', 'Catatan sedang tidak bisa dibuka.');

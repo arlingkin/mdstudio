@@ -1,4 +1,4 @@
-// GET /sitemap.xml (rewrite) -> static pages plus every public note that is not taken down.
+// GET /sitemap.xml (rewrite) -> static pages plus every public note that is neither taken down nor marked noindex.
 const a = require('./_auth');
 const db = require('./_store');
 const n = require('./_notes');
@@ -18,8 +18,8 @@ const notes = async () => {
   } while (cursor !== '0' && found.size < MAX_URLS - PAGES.length);
   const slugs = [...found].slice(0, MAX_URLS - PAGES.length).sort();
   const rows = [];
-  for (let i = 0; i < slugs.length; i += 500) rows.push(...await db.pipeline(slugs.slice(i, i + 500).map(s => ['HMGET', n.K.note(s), 'm', 'x'])));
-  return slugs.map((slug, i) => ({ slug, updated: Number(rows[i][0]) || 0, taken: !!rows[i][1] })).filter(x => !x.taken);
+  for (let i = 0; i < slugs.length; i += 500) rows.push(...await db.pipeline(slugs.slice(i, i + 500).map(s => ['HMGET', n.K.note(s), 'm', 'x', 'h'])));
+  return slugs.map((slug, i) => ({ slug, updated: Number(rows[i][0]) || 0, skip: !!rows[i][1] || rows[i][2] === '1' })).filter(x => !x.skip);
 };
 
 module.exports = async (req, res) => {
