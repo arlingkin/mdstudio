@@ -121,6 +121,8 @@ button { font: inherit; color: inherit; }
 .md h1, .md h2 { border-bottom: 1px solid var(--line-soft); padding-bottom: .3em; }
 .md a { color: var(--link); }
 .md img { max-width: 100%; }
+.md video { max-width: 100%; height: auto; }
+.md audio { width: 100%; }
 .md blockquote { margin: 1em 0; padding: .1em 1em; border-left: 3px solid var(--line); color: var(--muted); }
 .md code { font: .9em var(--font-mono); background: var(--line-soft); padding: .1em .35em; border-radius: 6px; }
 .md pre { border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; margin: 1em 0; }

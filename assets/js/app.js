@@ -50,7 +50,7 @@ const S = { files: new Map(), tabs: [], active: null };
 const handles = new Map();
 const dirs = new Map();
 const hasFS = 'showOpenFilePicker' in window;
-const BIN = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|7z|woff2?|ttf|otf|mp[34]|mov|wasm|exe)$/i;
+const BIN = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|7z|woff2?|ttf|otf|avif|mp[34]|m4[av]|mov|webm|og[gva]|wav|flac|wasm|exe)$/i;
 const MAXB = 1048576;
 const MAXN = 300;
 const LMAP = { js: 'javascript', mjs: 'javascript', ts: 'typescript', py: 'python', sh: 'bash', yml: 'yaml', html: 'xml', htm: 'xml', vue: 'xml', rs: 'rust', kt: 'kotlin' };
@@ -411,17 +411,44 @@ function parseFM(src) {
 }
 
 const SAN = { FORBID_ATTR: ['style'], FORBID_TAGS: ['style'] };
+const VIDEO_RE = /\.(?:mp4|m4v|webm|ogv|mov)(?:[?#]|$)/i, AUDIO_RE = /\.(?:mp3|m4a|wav|ogg|oga|flac)(?:[?#]|$)/i;
+const INLINE_MEDIA = /^data:(?:image\/(?:png|jpe?g|gif|webp|bmp)|(?:video|audio)\/[\w.+-]+);base64,/i;
+// The https address to load, or '' for anything else. GitHub file pages are HTML, so they map to the raw file.
+const webSrc = s => {
+  if (/^\/\//.test(s)) s = 'https:' + s;
+  else if (/^http:\/\//i.test(s)) s = 'https://' + s.slice(7);
+  if (!/^https:\/\/(?![^/]*@)\S+$/i.test(s)) return '';
+  return s.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\/([^?#]+)(?:\?[^#]*)?/i, 'https://raw.githubusercontent.com/$1/$2');
+};
+// Relative addresses move to data-src / data-poster so they never hit this app's origin; hydrateMedia resolves them.
+function safeRef(n, attr) {
+  const s = (n.getAttribute(attr) || '').trim();
+  if (!s) return;
+  const web = webSrc(s);
+  if (web) n.setAttribute(attr, web);
+  else if (!INLINE_MEDIA.test(s)) { n.setAttribute('data-' + attr, s); n.removeAttribute(attr); }
+}
+// srcset (<picture> dark/light images) is kept only when every candidate is https.
+function safeSrcset(n) {
+  const set = n.getAttribute('srcset');
+  if (set === null) return;
+  const all = set.split(',').map(c => c.trim().split(/\s+/)).filter(c => c[0]);
+  const out = all.map(([u, d]) => { const w = webSrc(u); return w && (d ? w + ' ' + d : w); });
+  if (out.length && out.every(Boolean)) n.setAttribute('srcset', out.join(', ')); else n.removeAttribute('srcset');
+}
 DOMPurify.addHook('afterSanitizeAttributes', n => {
-  if (n.tagName === 'IMG' || n.tagName === 'SOURCE') n.removeAttribute('srcset');
+  if (/^(?:IMG|VIDEO|AUDIO|SOURCE|TRACK)$/.test(n.tagName)) { safeRef(n, 'src'); safeSrcset(n); }
   if (n.tagName === 'IMG') {
-    let s = (n.getAttribute('src') || '').trim();
-    if (/^\/\//.test(s)) s = 'https:' + s;
-    else if (/^http:\/\//i.test(s)) s = 'https://' + s.slice(7);
-    if (/^https:\/\/(?![^/]*@)\S+$/i.test(s)) n.setAttribute('src', s);
-    else if (!/^data:image\/(?:png|jpe?g|gif|webp|bmp);base64,/i.test(s)) { if (s) n.setAttribute('data-src', s); n.removeAttribute('src'); }
     n.setAttribute('loading', 'lazy');
     n.setAttribute('decoding', 'async');
     n.setAttribute('referrerpolicy', 'no-referrer');
+  }
+  if (n.tagName === 'VIDEO' || n.tagName === 'AUDIO') {
+    safeRef(n, 'poster');
+    n.setAttribute('controls', '');
+    n.setAttribute('preload', 'metadata');
+    n.setAttribute('playsinline', '');
+    if (!n.hasAttribute('muted')) n.removeAttribute('autoplay');
   }
   if (n.tagName === 'A') {
     const h = n.getAttribute('href') || '';
@@ -461,6 +488,10 @@ marked.use({
     mathInline, mathBlock
   ],
   renderer: {
+    image(href, title, text) {
+      const tag = VIDEO_RE.test(href || '') ? 'video' : AUDIO_RE.test(href || '') ? 'audio' : '';
+      return tag ? `<${tag} src="${esc(href)}" title="${esc(title || text || '')}"></${tag}>` : false;
+    },
     blockquote(q) {
       const m = ALERT.exec(q);
       if (!m) return `<blockquote>\n${q}</blockquote>\n`;
@@ -476,7 +507,10 @@ marked.use({
 });
 
 const IMGT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', svg: 'image/svg+xml' };
-const MAXI = 5242880;
+const MEDIAT = { ...IMGT, mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac' };
+const MAXI = 5242880, MAXV = 15728640;
+const maxBytes = p => IMGT[ext(p)] ? MAXI : MAXV;
 const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
 const joinP = (dir, rel) => { const o = dir.split('/').filter(Boolean); for (const s of rel.split('/')) { if (s === '..') o.pop(); else if (s && s !== '.') o.push(s); } return o.join('/'); };
 const rootOf = p => (/^gh\/[^/]+\/[^/]+@[^/]+/.exec(p) || [p.includes('/') ? p.slice(0, p.indexOf('/')) : ''])[0];
@@ -496,15 +530,15 @@ async function driveImg(dir, p) {
   let d = dlist.get(dir);
   if (!d || Date.now() - d.t > 60000) { d = { t: Date.now(), v: DriveSource.list(dir) }; dlist.set(dir, d); d.v.catch(() => dlist.delete(dir)); }
   const m = (await d.v).find(x => !x.folder && x.path === p);
-  if (!m || +m.size > MAXI) return null;
-  return cached('d:' + m.id + ':' + m.version, async () => new Blob([await (await dapi(`${G}/files/${m.id}?alt=media`)).blob()], { type: IMGT[ext(p)] }));
+  if (!m || +m.size > maxBytes(p)) return null;
+  return cached('d:' + m.id + ':' + m.version, async () => new Blob([await (await dapi(`${G}/files/${m.id}?alt=media`)).blob()], { type: MEDIAT[ext(p)] }));
 }
 async function workspaceImg(p, from) {
-  const f = S.files.get(p), ty = b => new Blob([b], { type: IMGT[ext(p)] });
-  if (f && f.src.type === 'github') return f.src.size > MAXI ? null : cached('g:' + p + ':' + f.src.sha, async () => ty(await MD.ghBlob(f)));
+  const f = S.files.get(p), ty = b => new Blob([b], { type: MEDIAT[ext(p)] });
+  if (f && f.src.type === 'github') return f.src.size > maxBytes(p) ? null : cached('g:' + p + ':' + f.src.sha, async () => ty(await MD.ghBlob(f)));
   if (f && typeof f.content === 'string' && f.content) return cached('t:' + p + ':' + f.updated, async () => ty(f.content));
   const h = handles.get(p);
-  if (h) { const file = await h.getFile(); return file.size > MAXI ? null : cached('l:' + p + ':' + file.lastModified + ':' + file.size, async () => ty(file)); }
+  if (h) { const file = await h.getFile(); return file.size > maxBytes(p) ? null : cached('l:' + p + ':' + file.lastModified + ':' + file.size, async () => ty(file)); }
   const cf = S.files.get(from);
   return cf && cf.src.type === 'drive' ? driveImg(dirOf(p), p) : null;
 }
@@ -513,7 +547,7 @@ async function imgUrl(from, ref) {
     ref = ref.trim();
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref)) return null;
     const rel = decodeURIComponent(ref.split(/[?#]/)[0]);
-    if (!IMGT[ext(rel)]) return null;
+    if (!MEDIAT[ext(rel)]) return null;
     const root = rootOf(from), p = rel[0] === '/' ? joinP(root, rel.slice(1)) : joinP(dirOf(from), rel);
     if (!p || (root && p !== root && !p.startsWith(root + '/'))) return null;
     return await workspaceImg(p, from);
@@ -522,17 +556,53 @@ async function imgUrl(from, ref) {
 function imgMiss(im, ref) {
   const remote = /^(?:https?:)?\/\//i.test(ref), el = document.createElement(remote ? 'a' : 'span');
   el.className = 'img-miss';
-  el.textContent = im.alt || base(ref.split(/[?#]/)[0]) || 'image';
+  el.textContent = im.alt || im.title || base(ref.split(/[?#]/)[0]) || 'image';
   el.title = t(remote ? 'img.remote' : 'img.missing') + ': ' + ref;
   if (remote) { el.href = ref; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
   im.replaceWith(el);
 }
-function hydrateImgs(root, from, gen) {
-  $$('img[src^="https:"]', root).forEach(im => { im.onerror = () => imgMiss(im, im.getAttribute('src')); });
-  $$('img[data-src]', root).forEach(im => {
-    const ref = im.dataset.src;
-    im.onerror = () => imgMiss(im, ref);
-    imgUrl(from, ref).then(u => { if (gen !== imgGen || !im.isConnected) return; if (u) im.src = u; else imgMiss(im, ref); });
+function hydrateMedia(root, from, gen) {
+  $$('img[src^="https:"], video[src^="https:"], audio[src^="https:"]', root).forEach(n => { n.onerror = () => imgMiss(n, n.getAttribute('src')); });
+  $$('img[data-src], video[data-src], audio[data-src], source[data-src], video[data-poster]', root).forEach(n => {
+    for (const attr of ['src', 'poster']) {
+      const ref = n.getAttribute('data-' + attr);
+      if (ref === null) continue;
+      const lost = () => { if (attr === 'src' && n.tagName !== 'SOURCE') imgMiss(n, ref); };
+      if (attr === 'src') n.onerror = lost;
+      imgUrl(from, ref).then(u => {
+        if (gen !== imgGen || !n.isConnected) return;
+        if (!u) { lost(); return; }
+        n.setAttribute(attr, u);
+        if (n.tagName === 'SOURCE') n.parentNode.load?.(); // a late <source> is ignored until reloaded
+      });
+    }
+  });
+}
+// Like GitHub, a video or audio address alone in a paragraph becomes a player.
+// Attachment addresses have no extension: try video, then image, then keep the link.
+const GH_ATTACHMENT = /^https:\/\/github\.com\/user-attachments\/assets\/[\w-]+$/i;
+function embedBare(root) {
+  $$('p > a[href^="https:"]', root).forEach(a => {
+    const p = a.parentNode, href = a.getAttribute('href');
+    try { if (p.childNodes.length !== 1 || new URL(a.textContent).href !== a.href) return; } catch { return; }
+    const attached = GH_ATTACHMENT.test(href), tag = attached || VIDEO_RE.test(href) ? 'video' : AUDIO_RE.test(href) ? 'audio' : '';
+    const src = tag && webSrc(href);
+    if (!src) return;
+    const m = document.createElement(tag);
+    m.controls = true;
+    m.preload = 'metadata';
+    m.playsInline = true;
+    m.onerror = () => {
+      if (!attached) { m.replaceWith(a); return; }
+      const img = new Image();
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => img.replaceWith(a);
+      img.src = src;
+      m.replaceWith(img);
+    };
+    m.src = src;
+    p.replaceChildren(m);
   });
 }
 
@@ -692,7 +762,8 @@ function renderMd(src) {
   pv.className = 'preview pv-' + th;
   doc.className = 'md layout-' + (fm.layout === 'wide' ? 'wide' : 'narrow') + (toc ? ' has-toc' : '');
   doc.innerHTML = DOMPurify.sanitize(marked.parse(body), SAN);
-  hydrateImgs(doc, S.active || '', ++imgGen);
+  hydrateMedia(doc, S.active || '', ++imgGen);
+  embedBare(doc);
   hydrateMermaid(doc, th, imgGen);
   hydrateMath(doc, imgGen);
   $$('pre', doc).forEach(pre => {

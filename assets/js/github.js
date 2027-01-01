@@ -227,9 +227,16 @@ async function commit() {
   } catch (e) { toast(gm(e)); }
 }
 
-const MIME = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf' };
+const MIME = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf',
+  avif: 'image/avif', bmp: 'image/bmp', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac' };
 const fr = $('#runframe'), doc = $('#doc'), app = $('#app');
-let lastUrls = [];
+// The sandbox has an opaque origin and cannot load this page's blob: URLs, so assets are inlined as data: URLs.
+const dataUrl = blob => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result);
+  r.onerror = () => no(r.error);
+  r.readAsDataURL(blob);
+});
 function stopRun() {
   if (!app.dataset.run) return;
   delete app.dataset.run;
@@ -237,8 +244,6 @@ function stopRun() {
   fr.hidden = true;
   fr.removeAttribute('src');
   doc.hidden = false;
-  lastUrls.forEach(u => URL.revokeObjectURL(u));
-  lastUrls = [];
 }
 M.stopRun = stopRun;
 function findIndex(f) {
@@ -273,7 +278,7 @@ async function runPreview() {
         else return null;
       }
       if (e === 'css' && depth < 3) part = await rewriteCss(part, dirOf(p), depth + 1);
-      return URL.createObjectURL(new Blob([part], { type }));
+      return dataUrl(new Blob([part], { type }));
     })().catch(() => null));
     return cache.get(p);
   };
@@ -293,11 +298,17 @@ async function runPreview() {
     const u = await resolve(n.getAttribute(a), idir, 0);
     if (u) n.setAttribute(a, u);
   })));
+  // data: URIs contain commas, so a srcset holding one is left untouched.
+  await Promise.all([...d.querySelectorAll('[srcset]')].filter(n => !n.getAttribute('srcset').includes('data:')).map(async n => {
+    const out = await Promise.all(n.getAttribute('srcset').split(',').map(async c => {
+      const [u, ...size] = c.trim().split(/\s+/);
+      return [await resolve(u, idir, 0) || u, ...size].join(' ');
+    }));
+    n.setAttribute('srcset', out.join(', '));
+  }));
   await Promise.all([...d.querySelectorAll('style')].map(async s => { s.textContent = await rewriteCss(s.textContent, idir, 1); }));
   d.querySelectorAll('meta[http-equiv]').forEach(m => m.remove());
-  const urls = (await Promise.all(cache.values())).filter(Boolean);
   stopRun();
-  lastUrls = urls;
   app.dataset.run = '1';
   $('#gh-run').setAttribute('aria-pressed', 'true');
   doc.hidden = true;

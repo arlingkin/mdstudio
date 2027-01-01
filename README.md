@@ -141,6 +141,8 @@ A new root page or folder must be added to `RESERVED` in `api/_notes.js` and to 
 Paste `user/repo`, `github.com/user/repo`, or a `/tree/<branch>/<path>` or `/blob/<branch>/<path>` link.
 Shareable route: `?repo=user/repo&ref=branch&path=file`.
 
+→ The editor preview renders images, GIFs, video and audio like GitHub: Markdown or HTML (`<img>`, `<picture>`, `<video>`, `<audio>`), a video address on its own line, and relative paths in the workspace (up to 5 MB per image, 15 MB per video or audio file).
+
 → Files load lazily from raw.githubusercontent.com and are cached in IndexedDB. Binary and large files are not downloaded.
 → `run` previews the nearest `index.html` in a sandboxed iframe served from `/sandbox/` with its own CSP. No npm or build step.
 → `commit & push` makes one atomic commit without force. If the remote changed, nothing is overwritten.

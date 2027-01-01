@@ -33,7 +33,8 @@
 .note-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--line-soft); }
 .note-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
 .md-note { overflow-wrap: anywhere; }
-.md-note img { max-width: 100%; height: auto; }
+.md-note img, .md-note video { max-width: 100%; height: auto; }
+.md-note audio { width: 100%; }
 .md-note pre, .md-note table { display: block; max-width: 100%; overflow-x: auto; }
 .md-note td, .md-note th { border: 1px solid var(--line); padding: .3rem .6rem; }
 .note-act { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
