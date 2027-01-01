@@ -18,6 +18,14 @@ Write, preview, organize and sync — no framework, no build step.
 
 </div>
 
+## 📸 Screenshots
+
+All screenshots use made-up demo data.
+
+<p align="center"><img src="assets/img/readme/editor.webp" alt="Editor in split view with the file tree, Drive panel and live preview" width="100%"></p>
+<p align="center"><img src="assets/img/readme/drive.webp" alt="Drive page with storage usage, folders and files" width="100%"></p>
+<p align="center"><img src="assets/img/readme/mobile.webp" alt="Mobile layouts of the editor, Drive page and published notes list" width="100%"></p>
+
 ---
 
 > **Status:** Google Drive and GitHub source integrations are implemented.
@@ -34,6 +42,8 @@ Write, preview, organize and sync — no framework, no build step.
 | 🧾 | **Front matter** | Metadata such as `layout`, `theme` and `toc`. |
 | 🌗 | **Themes & language** | Dark/light themes, English/Indonesian interface. |
 | <img src="assets/icons/google-drive.svg" width="18" alt=""> | **Google Drive** | Browse Drive as folders, save into any folder, rename, move and trash files and folders after signing in. Drag (or long-press on a phone) onto Trash; shared folders show their own icon and avatars. |
+| 🗂️ | **Drive page** | `/drive` shows storage usage, browses and previews files, uploads and downloads with progress, and manages the trash. |
+| 🔗 | **Public notes** | `/notes` publishes Markdown at a short link, indexed or no-index. |
 | <img src="assets/icons/github.svg" width="18" alt=""> | **GitHub** | Load a repo, tree or blob link lazily, edit, run `index.html` in a sandboxed preview, then commit and push. |
 
 ## 🧭 How it works
@@ -110,7 +120,7 @@ The app requests Drive access and stores the refresh token in an encrypted, HTTP
 
 ## Public notes
 
-`/notes` (email sign-in) publishes Markdown at `/your-link`. Notes are rendered on the server with SEO and Open Graph tags, are indexable, and are listed in `/sitemap.xml`. A note published with the no-index button stays out of both but keeps its share preview. Uses the Google client and redirect URI above plus the Redis variables. Set `NOTES_OWNER_EMAIL` (admin) and, optionally and before the first sign-in, `NOTES_ID_SECRET` (account hashing; falls back to `COOKIE_KEY`, and changing it orphans accounts). The admin (signed in with `NOTES_OWNER_EMAIL`) gets a dashboard on `/notes`: accounts by email, takedown/restore, delete, block, erase account data and template emails. Addresses are stored encrypted with `COOKIE_KEY`; accounts appear by email after their next sign-in.
+`/notes` (email sign-in) publishes Markdown at `/your-link`. Notes are rendered on the server with SEO and Open Graph tags, are indexable, and are listed in `/sitemap.xml`. A note published with the no-index button stays out of both but keeps its share preview. Uses the Google client and redirect URI above plus the Redis variables. Set `NOTES_OWNER_EMAIL` (admin) and, optionally and before the first sign-in, `NOTES_ID_SECRET` (account hashing; falls back to `COOKIE_KEY`, and changing it orphans accounts). The admin (signed in with `NOTES_OWNER_EMAIL`) gets a dashboard on `/notes`: accounts or a flat list of all notes, sorting, bulk takedown/restore/dismiss/delete, block, erase account data and template emails. Addresses are stored encrypted with `COOKIE_KEY`; accounts appear by email after their next sign-in.
 
 - **Embeds:** bare image and badge links (shields.io, badgen, skillicons, GitHub `blob` images and more) render as images. Iframes are not supported.
 - **Link safety:** text that names another domain shows the real host, links with a hidden login part or to `/api/` are disabled, and app classes and input fields are stripped.
@@ -161,6 +171,15 @@ Icons live in `assets/icons/` (sprite + standalone logos): [Lucide](https://luci
 - [x] Front matter support
 - [x] Google Drive integration
 - [x] GitHub source integration
+
+## 🖼️ Images
+
+Share cards and README screenshots are generated from scripts, so they can be rebuilt after a design change. Both need Playwright; screenshots also need Pillow.
+
+```bash
+python3 tools/og.py           # assets/og/
+python3 tools/screenshots.py  # assets/img/readme/ (mocked APIs, demo data)
+```
 
 ## 📦 Deployment
 
