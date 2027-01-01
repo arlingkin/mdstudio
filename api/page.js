@@ -23,6 +23,7 @@ ${head}<link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
 <meta name="theme-color" content="#0a1020">
 <link rel="stylesheet" href="/assets/css/tailwind.css">
 <link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="/assets/css/render.css">
 <link rel="stylesheet" href="/assets/css/legal.css">
 <link rel="stylesheet" href="/assets/css/hljs.css">
 <link rel="stylesheet" href="/assets/css/notes.css">

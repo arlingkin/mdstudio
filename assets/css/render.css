@@ -1,0 +1,51 @@
+/* Rendered Markdown content (editor preview, notes, public note pages).
+   Link right after style.css: rules rely on its variables and cascade order. */
+.plines { margin: 0; padding: 0; list-style: none; counter-reset: ln; font: 13px/1.7 var(--font-mono); }
+.plines li { display: flex; gap: .9rem; counter-increment: ln; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--line-soft); }
+.plines li::before { content: counter(ln); flex: none; width: 3.5ch; text-align: right; color: var(--faint); user-select: none; }
+.md { margin: 0 auto; overflow-wrap: anywhere; }
+.md.layout-narrow { max-width: 760px; }
+.md.layout-wide { max-width: var(--page-max); }
+.md h1, .md h2, .md h3, .md h4 { line-height: 1.25; margin: 1.6em 0 .5em; }
+.md > :first-child { margin-top: 0; }
+.md h1, .md h2 { border-bottom: 1px solid var(--line-soft); padding-bottom: .3em; }
+.md a { color: var(--link); }
+.md img { max-width: 100%; }
+.md video { max-width: 100%; height: auto; }
+.md audio { width: 100%; }
+.md blockquote { margin: 1em 0; padding: .1em 1em; border-left: 3px solid var(--line); color: var(--muted); }
+.md code { font: .9em var(--font-mono); background: var(--line-soft); padding: .1em .35em; border-radius: 6px; }
+.md pre { border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; margin: 1em 0; }
+.md pre code, .md pre code.hljs { display: block; padding: 1rem; background: none; font-size: 13px; }
+.md table { border-collapse: collapse; display: block; overflow: auto; }
+.md th, .md td { border: 1px solid var(--line); padding: .35em .75em; }
+.md hr { border: 0; border-top: 1px solid var(--line); }
+.md li > input { margin-right: .4em; }
+.md li > input[type=checkbox] { accent-color: var(--lime); }
+.md mark { background: color-mix(in srgb, var(--lime) 40%, transparent); color: var(--ink); padding: .05em .25em; border-radius: 4px; }
+.md-alert { --ac: var(--blue); margin: 1em 0; padding: .1em 1em; border-left: 3px solid var(--ac); border-radius: 0 var(--radius) var(--radius) 0; background: var(--line-soft); }
+.md-alert-t { margin: .6em 0 0; font-weight: 700; color: var(--ac); }
+.md-alert-tip { --ac: var(--cyan); }
+.md-alert-important { --ac: var(--violet); }
+.md-alert-warning { --ac: var(--orange); }
+.md-alert-caution { --ac: var(--orange); border-left-style: double; border-left-width: 5px; }
+.mm { margin: 1em 0; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; text-align: center; }
+.mm img { max-width: 100%; height: auto; }
+.md pre.mm-err { border-color: var(--orange); }
+.toc { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: .75rem 1rem; margin-bottom: 1.5rem; }
+.toc strong { font: 12px var(--font-mono); color: var(--faint); text-transform: uppercase; }
+.toc ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+.toc .l2 { padding-left: 1rem; } .toc .l3 { padding-left: 2rem; } .toc .l4 { padding-left: 3rem; }
+.md details { margin: 1em 0; padding: .5em .9em; border: 1px solid var(--line); border-radius: var(--radius); }
+.md summary { cursor: pointer; font-weight: 700; }
+.md img { height: auto; }
+.img-miss { display: inline-block; padding: .1rem .45rem; border: 1px dashed var(--line); border-radius: 6px; font: 12px var(--font-mono); color: var(--faint); }
+a.img-miss, a > .img-miss { color: var(--link); text-decoration: none; }
+.md pre { position: relative; }
+.cp { position: absolute; top: .35rem; right: .35rem; display: inline-flex; padding: .25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; color: var(--faint); cursor: pointer; opacity: .85; }
+.cp:hover { color: var(--link); opacity: 1; }
+/* Math (KaTeX loads lazily; until then the raw TeX shows) */
+.md .math { font: .92em var(--font-mono); color: var(--muted); }
+.md .math .katex { color: var(--ink); }
+.md .math-d { display: block; margin: 1em 0; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.md .math .katex-display { margin: 0; }
