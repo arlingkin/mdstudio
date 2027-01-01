@@ -69,7 +69,7 @@ async function preview(x) {
     const media = kindOf === 'image' || kindOf === 'video' || kindOf === 'audio' || (type === 'application/pdf' && navigator.pdfViewerEnabled);
     // Full downloads over 1 MB show the meter inside the dialog; a capped one may outlast the usual timeout.
     const get = async (headers, total = +x.size) => {
-      const view = Xfer.meter('down', x.name, total, { cap: t('capdown'), max: t('max') });
+      const view = Xfer.meter('down', x.name, total, meterWords());
       if (view) { clearTimeout(timer); dlg.querySelector('header').after(view.box); }
       try { return await Xfer.blob(await api(src, { signal: stop.signal, headers }), view); }
       finally { view?.box.remove(); }
@@ -127,13 +127,13 @@ async function preview(x) {
 }
 
 const STALL_MS = 60000;
+const meterWords = () => ({ cap: t('capup'), max: t('max'), min: t('xmin'), close: t('close') });
 const saveLink = (href, name) => { const a = el('a'); a.href = href; if (name) a.download = name; a.rel = 'noopener'; a.click(); };
 
-// Up to 1 MB saves silently. Larger files always show a card with progress, status and cancel; where the browser
-// has a save dialog, the person first picks between the Downloads folder and a location of their own.
+// Every download goes straight to the browser's Downloads folder. Over 1 MB shows a card with progress and status.
 async function download(x) {
   const src = `${G}/files/${encodeURIComponent(x.id)}?alt=media`;
-  const view = Xfer.meter('down', x.name, +x.size, { cap: t('capdown'), max: t('max') });
+  const view = Xfer.meter('down', x.name, +x.size, meterWords());
   if (!view) {
     note(t('loading'));
     try {
@@ -145,12 +145,11 @@ async function download(x) {
     return;
   }
   const button = (key, run) => { const b = el('button', t(key), 'btn'); b.type = 'button'; b.onclick = run; return b; };
-  const close = () => button('close', () => view.box.remove());
   document.querySelector('#xfers').append(view.box);
 
-  const run = async handle => {
+  const run = async () => {
     const stop = new AbortController();
-    let stall, out;
+    let stall;
     const alive = () => { clearTimeout(stall); stall = setTimeout(() => stop.abort(new DOMException('timeout', 'TimeoutError')), STALL_MS); };
     view.status(t('dlrun'), [button('cancel', () => stop.abort())]);
     view.set(0);
@@ -158,38 +157,18 @@ async function download(x) {
       alive();
       const r = await api(src, { signal: stop.signal });
       // The stall timer restarts on every piece, so a slow but moving download is never cut off.
-      const live = { set: n => { alive(); view.set(n); } };
-      if (handle) {
-        out = await handle.createWritable();
-        await Xfer.stream(r, live, piece => out.write(piece));
-        await out.close();
-      } else {
-        const url = URL.createObjectURL(new Blob([await Xfer.blob(r, live)], { type: 'application/octet-stream' }));
-        saveLink(url, x.name);
-        // Kept long enough for a slow phone to copy the file, and for the "save again" button.
-        setTimeout(() => URL.revokeObjectURL(url), 10 * STALL_MS);
-        view.status(t('dlsent'), [button('dlagain', () => saveLink(url, x.name)), close()], true);
-        return;
-      }
-      view.status(t('dlsaved') + handle.name, [close()], true);
+      const url = URL.createObjectURL(new Blob([await Xfer.blob(r, { set: n => { alive(); view.set(n); } })], { type: 'application/octet-stream' }));
+      saveLink(url, x.name);
+      // Kept long enough for a slow phone to copy the file, and for the "save again" button.
+      setTimeout(() => URL.revokeObjectURL(url), 10 * STALL_MS);
+      view.status(t('dlsent'), [button('dlagain', () => saveLink(url, x.name))], true, true);
     } catch (e) {
-      await out?.abort().catch(() => {});
       const cancelled = stop.signal.aborted && stop.signal.reason?.name !== 'TimeoutError';
       const native = x.webContentLink ? [button('dlnative', () => saveLink(x.webContentLink))] : [];
-      view.status(cancelled ? t('dlstop') : why(stop.signal.aborted ? stop.signal.reason : e), [button('dlretry', () => run(handle)), ...native, close()], true);
+      view.status(cancelled ? t('dlstop') : why(stop.signal.aborted ? stop.signal.reason : e), [button('dlretry', run), ...native], true);
     } finally { clearTimeout(stall); }
   };
-
-  if (!window.showSaveFilePicker) return run();
-  view.status(t('dlwhere'), [
-    button('dldefault', () => run()),
-    // Called straight from the click: the save dialog needs the user gesture.
-    button('dlpick', async () => {
-      try { await run(await window.showSaveFilePicker({ suggestedName: x.name })); }
-      catch (e) { if (e.name !== 'AbortError') view.status(why(e), [button('dldefault', () => run()), close()], true); }
-    }),
-    close()
-  ], true);
+  return run();
 }
 
 function fileActions(x) {

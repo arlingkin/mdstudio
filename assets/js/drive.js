@@ -12,11 +12,11 @@ const T = {
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
   sharedg:['Folder berbagi','Shared folders'], dropbin:['Lepas di sini: ke Sampah','Drop here to trash'], binned:['Dipindahkan ke Sampah','Moved to Trash'], nodel:['Bukan milikmu, tidak bisa dipindah ke Sampah','Not yours, it cannot be moved to Trash'],
-  capup:['Batas kecepatan unggah','Upload speed limit'], capdown:['Batas kecepatan unduh','Download speed limit'], max:['Maks','Max'],
+  capup:['Batas kecepatan unggah','Upload speed limit'], max:['Maks','Max'],
   copylink:['Salin link','Copy link'], copied:['Link tersalin. Aksesnya mengikuti izin berbagi','Link copied. Access follows sharing permissions'],
   preview:['Pratinjau','Preview'], toobig:['Terlalu besar untuk pratinjau','Too large to preview'],
-  dlrun:['Mengunduh…','Downloading…'], dlwhere:['Simpan ke mana?','Save where?'], dldefault:['Folder Unduhan','Downloads folder'], dlpick:['Pilih lokasi…','Choose location…'],
-  dlsent:['Selesai. Cek folder Unduhan browser.','Done. Check the browser’s Downloads folder.'], dlsaved:['Tersimpan: ','Saved: '], dlstop:['Dibatalkan','Cancelled'], dlretry:['Ulangi','Retry'], dlagain:['Simpan lagi','Save again'], dlnative:['Unduh lewat browser','Download via browser'],
+  dlrun:['Mengunduh…','Downloading…'], xmin:['Kecilkan','Minimize'],
+  dlsent:['Selesai. Cek folder Unduhan browser.','Done. Check the browser’s Downloads folder.'], dlstop:['Dibatalkan','Cancelled'], dlretry:['Ulangi','Retry'], dlagain:['Simpan lagi','Save again'], dlnative:['Unduh lewat browser','Download via browser'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -429,8 +429,8 @@ async function upload(files) {
   let err;
   busy(true);
   for (const f of files) {
-    const view = Xfer.meter('up', f.name, f.size, { cap: t('capup'), max: t('max') });
-    if (view) { document.querySelectorAll('#xfers .xfer.up').forEach(x => x.remove()); $('#xfers').append(view.box); }
+    const view = Xfer.meter('up', f.name, f.size, meterWords());
+    if (view) { document.querySelectorAll('.xfer.up').forEach(x => x.remove()); $('#xfers').append(view.box); }
     try {
     note(t('uploading') + f.name);
     const r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', json('POST', { name: f.name, parents: [parent] }));

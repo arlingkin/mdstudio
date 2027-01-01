@@ -160,20 +160,28 @@ body.out aside > :not(.hero), body.out main > :not(#login) { display:none; }
 .face img { width:100%; height:100%; object-fit:cover; }
 #list[data-layout=list] li.head:not(.skel) { padding-left:0; }
 #list[data-layout=list] li.head:not(.skel)::before, #list[data-layout=list] li.head:not(.skel)::after { display:none; }
-/* Transfer meter: a pill pinned to the top of the screen, clear of the Back button; also used in the preview. */
-#xfers { position:fixed; z-index:2; left:50%; translate:-50%; top:calc(.5rem + env(safe-area-inset-top)); width:min(92vw,420px); display:grid; gap:.5rem; }
+/* Transfer cards: top of the screen; minimized ones stack as rings above the Back button, bottom right. */
+#xfers { position:fixed; z-index:3; left:0; right:0; margin-inline:auto; top:calc(.5rem + env(safe-area-inset-top)); width:min(94vw,400px); max-height:70dvh; overflow:auto; display:grid; gap:.5rem; }
+#xmini { position:fixed; z-index:3; right:max(.75rem,env(safe-area-inset-right)); bottom:calc(5rem + env(safe-area-inset-bottom)); display:grid; gap:.5rem; }
 main:has(#xfers .xfer) #note { display:none; }
-.xfer { flex:none; display:grid; gap:.4rem; padding:.45rem .9rem .45rem .45rem; border:1px solid color-mix(in srgb,var(--ac) 40%,var(--line)); border-radius:32px; background:var(--card); box-shadow:0 8px 30px #0005; font-size:.8rem; font-variant-numeric:tabular-nums; }
-.xhead, .xfoot { display:flex; align-items:center; gap:.6rem; }
-.xinfo { flex:1; min-width:0; display:grid; } .xinfo b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.xspeed { font-size:1rem; font-weight:700; color:var(--link); white-space:nowrap; }
-.xring { position:relative; flex:none; display:grid; place-items:center; width:48px; height:48px; padding:0; border:0; border-radius:50%; background:conic-gradient(var(--ac) calc(var(--p,0) * 1%),var(--line) 0); color:inherit; font:700 .7rem system-ui,sans-serif; cursor:pointer; }
+.xfer { flex:none; display:grid; gap:.5rem; padding:.7rem; border:1px solid color-mix(in srgb,var(--ac) 35%,var(--line)); border-radius:16px; background:var(--card); box-shadow:0 8px 30px #0005; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.xhead, .xfoot { display:flex; align-items:center; gap:.65rem; }
+.xinfo { flex:1; min-width:0; display:grid; gap:.1rem; } .xinfo b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.9rem; } .xinfo small { color:var(--mut); }
+.xring { position:relative; flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:conic-gradient(var(--ac) calc(var(--p,0) * 1%),var(--line) 0); color:inherit; font:700 .68rem system-ui,sans-serif; cursor:pointer; }
 .xring::before { content:""; position:absolute; inset:4px; border-radius:50%; background:var(--card); }
-.xring::after { content:""; position:absolute; inset:-3px; border-radius:50%; border:2px solid transparent; border-top-color:var(--link); animation:spin .9s linear infinite; }
-.xpct { position:relative; }
-.xfoot { padding:0 0 .2rem .5rem; }
+.xpct { position:relative; display:grid; }
+.xbtn { flex:none; display:grid; place-items:center; width:36px; height:36px; padding:0; border:0; border-radius:10px; background:transparent; color:var(--mut); cursor:pointer; }
+.xbtn:hover { background:var(--line); color:inherit; }
+.xbtn[hidden], dialog .xmin { display:none; }
+.xbtn .ic { width:18px; height:18px; }
 .xcap { flex:1; min-width:0; height:28px; accent-color:var(--ac); }
 .xlimit { min-width:5.5em; text-align:right; color:var(--mut); }
+.xstate { color:var(--mut); overflow-wrap:anywhere; }
+.xacts { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:flex-end; }
+.xacts .btn { min-height:36px; }
+.xstate:empty, .xacts:empty, .xfoot[hidden] { display:none; }
+.xfer.mini { justify-self:end; padding:5px; border-radius:50%; }
+.xfer.mini > :not(.xhead), .xfer.mini .xhead > :not(.xring) { display:none; }
 /* File action sheet: opens before anything is fetched. */
 #act { margin:auto auto 0; width:min(100%,460px); max-width:100%; border-radius:24px 24px 0 0; padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
 #act::backdrop { background:#000a; }
@@ -196,9 +204,3 @@ body { background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(
   .hero h1 { font-size:1.45rem; }
 }
 
-.xstate { display:block; overflow-wrap:anywhere; }
-.xacts { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:flex-end; }
-.xacts:empty, .xstate:empty { display:none; }
-.xfer.end .xring::after { display:none; }
-#xfers { max-height:70dvh; overflow:auto; }
-.xfer:has(.xacts:not(:empty)) { border-radius:18px; padding-bottom:.6rem; }
