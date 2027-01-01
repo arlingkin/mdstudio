@@ -1119,7 +1119,14 @@ $('#btn-auto').addEventListener('click', () => {
 });
 addEventListener('online', () => { if (auto) S.files.forEach(f => { if (f.dirty && f.src.type === 'drive') sched(f, 0); }); syncState(); });
 addEventListener('offline', syncState);
-document.addEventListener('visibilitychange', () => { if (document.hidden && auto) S.files.forEach(f => { if (f.dirty && f.src.type === 'drive') autoDrive(f); }); });
+// A hidden tab may be discarded without warning: write the pending edit and the open tabs now.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const f = S.files.get(S.active);
+  if (f) persist(f);
+  saveUI();
+  if (auto) S.files.forEach(f => { if (f.dirty && f.src.type === 'drive') autoDrive(f); });
+});
 $('#btn-ro').addEventListener('click', () => {
   const f = cur();
   if (!f) return;

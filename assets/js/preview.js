@@ -127,7 +127,7 @@ async function preview(x) {
 }
 
 const STALL_MS = 60000;
-const meterWords = () => ({ cap: t('capup'), max: t('max'), min: t('xmin'), close: t('close') });
+const meterWords = () => ({ min: t('xmin'), close: t('close') });
 const saveLink = (href, name) => { const a = el('a'); a.href = href; if (name) a.download = name; a.rel = 'noopener'; a.click(); };
 
 // Every download goes straight to the browser's Downloads folder. Over 1 MB shows a card with progress and status.
@@ -150,7 +150,8 @@ async function download(x) {
   const run = async () => {
     const stop = new AbortController();
     let stall;
-    const alive = () => { clearTimeout(stall); stall = setTimeout(() => stop.abort(new DOMException('timeout', 'TimeoutError')), STALL_MS); };
+    const alive = () => { clearTimeout(stall); // A tab woken from sleep fires old timers at once, so a hidden tab is never counted as stalled.
+    stall = setTimeout(() => document.hidden ? alive() : stop.abort(new DOMException('timeout', 'TimeoutError')), STALL_MS); };
     view.status(t('dlrun'), [button('cancel', () => stop.abort())]);
     view.set(0);
     try {
@@ -159,9 +160,9 @@ async function download(x) {
       // The stall timer restarts on every piece, so a slow but moving download is never cut off.
       const url = URL.createObjectURL(new Blob([await Xfer.blob(r, { set: n => { alive(); view.set(n); } })], { type: 'application/octet-stream' }));
       saveLink(url, x.name);
-      // Kept long enough for a slow phone to copy the file, and for the "save again" button.
-      setTimeout(() => URL.revokeObjectURL(url), 10 * STALL_MS);
-      view.status(t('dlsent'), [button('dlagain', () => saveLink(url, x.name))], true, true);
+      // The URL pins the whole file in memory: released as soon as the browser has had time to take it.
+      setTimeout(() => URL.revokeObjectURL(url), STALL_MS);
+      view.status(t('dlsent'), [], true, true);
     } catch (e) {
       const cancelled = stop.signal.aborted && stop.signal.reason?.name !== 'TimeoutError';
       const native = x.webContentLink ? [button('dlnative', () => saveLink(x.webContentLink))] : [];

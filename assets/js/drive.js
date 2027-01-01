@@ -12,11 +12,11 @@ const T = {
   empty:['Kosong','Empty'], loading:['Memuat…','Loading…'], name:['Nama','Name'], fail:['Gagal: ','Failed: '], used:[' terpakai',' used'], of:['dari ','of '], left:['Tersisa','Free'], biggest:['5 berkas terbesar','5 largest files'], inside:['isinya','contents'], withall:['Semua isi folder ikut.','Everything inside the folders goes too.'], unlimited:['Tanpa batas','Unlimited'],
   peek:['Lihat isi','Show contents of'], folders:['Folder','Folders'], files:['Berkas','Files'], none:['Batal pilih','Deselect'], askdel:['Pindahkan {n} item ke sampah?','Move {n} items to trash?'], askpurge:['Hapus {n} item SELAMANYA? Tidak bisa dibatalkan.','Delete {n} items FOREVER? This cannot be undone.'], uploading:['Mengunggah ','Uploading '],
   sharedg:['Folder berbagi','Shared folders'], dropbin:['Lepas di sini: ke Sampah','Drop here to trash'], binned:['Dipindahkan ke Sampah','Moved to Trash'], nodel:['Bukan milikmu, tidak bisa dipindah ke Sampah','Not yours, it cannot be moved to Trash'],
-  capup:['Batas kecepatan unggah','Upload speed limit'], max:['Maks','Max'],
+  
   copylink:['Salin link','Copy link'], copied:['Link tersalin. Aksesnya mengikuti izin berbagi','Link copied. Access follows sharing permissions'],
   preview:['Pratinjau','Preview'], toobig:['Terlalu besar untuk pratinjau','Too large to preview'],
   dlrun:['Mengunduh…','Downloading…'], xmin:['Kecilkan','Minimize'],
-  dlsent:['Selesai. Cek folder Unduhan browser.','Done. Check the browser’s Downloads folder.'], dlstop:['Dibatalkan','Cancelled'], dlretry:['Ulangi','Retry'], dlagain:['Simpan lagi','Save again'], dlnative:['Unduh lewat browser','Download via browser'],
+  dlsent:['Selesai. Cek folder Unduhan browser.','Done. Check the browser’s Downloads folder.'], dlstop:['Dibatalkan','Cancelled'], dlretry:['Ulangi','Retry'], dlnative:['Unduh lewat browser','Download via browser'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];

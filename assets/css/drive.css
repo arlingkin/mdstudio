@@ -165,7 +165,7 @@ body.out aside > :not(.hero), body.out main > :not(#login) { display:none; }
 #xmini { position:fixed; z-index:3; right:max(.75rem,env(safe-area-inset-right)); bottom:calc(5rem + env(safe-area-inset-bottom)); display:grid; gap:.5rem; }
 main:has(#xfers .xfer) #note { display:none; }
 .xfer { flex:none; display:grid; gap:.5rem; padding:.7rem; border:1px solid color-mix(in srgb,var(--ac) 35%,var(--line)); border-radius:16px; background:var(--card); box-shadow:0 8px 30px #0005; font-size:.8rem; font-variant-numeric:tabular-nums; }
-.xhead, .xfoot { display:flex; align-items:center; gap:.65rem; }
+.xhead { display:flex; align-items:center; gap:.65rem; }
 .xinfo { flex:1; min-width:0; display:grid; gap:.1rem; } .xinfo b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.9rem; } .xinfo small { color:var(--mut); }
 .xring { position:relative; flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:conic-gradient(var(--ac) calc(var(--p,0) * 1%),var(--line) 0); color:inherit; font:700 .68rem system-ui,sans-serif; cursor:pointer; }
 .xring::before { content:""; position:absolute; inset:4px; border-radius:50%; background:var(--card); }
@@ -174,12 +174,10 @@ main:has(#xfers .xfer) #note { display:none; }
 .xbtn:hover { background:var(--line); color:inherit; }
 .xbtn[hidden], dialog .xmin { display:none; }
 .xbtn .ic { width:18px; height:18px; }
-.xcap { flex:1; min-width:0; height:28px; accent-color:var(--ac); }
-.xlimit { min-width:5.5em; text-align:right; color:var(--mut); }
 .xstate { color:var(--mut); overflow-wrap:anywhere; }
 .xacts { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:flex-end; }
 .xacts .btn { min-height:36px; }
-.xstate:empty, .xacts:empty, .xfoot[hidden] { display:none; }
+.xstate:empty, .xacts:empty { display:none; }
 .xfer.mini { justify-self:end; padding:5px; border-radius:50%; }
 .xfer.mini > :not(.xhead), .xfer.mini .xhead > :not(.xring) { display:none; }
 /* File action sheet: opens before anything is fetched. */

@@ -1,23 +1,9 @@
-// Transfers for /drive with a speed readout; uploads also have a speed cap, downloads never do. Input: a File to upload or a Response to read.
-// The upload cap is in bytes per second (0 = none) and applies from the next chunk when changed mid-transfer.
+// Transfers for /drive with progress and speed. Input: a File to upload or a Response to read. No speed caps.
 'use strict';
 const Xfer = (() => {
-  const METER_MIN = 1024 * 1024, BLOCK = 256 * 1024, FAST_CHUNK = 32 * BLOCK, WINDOW_MS = 2500;
-  const STEPS = [128, 256, 512, 1024, 2048, 5120, 0].map(k => k * 1024);
-  const read = dir => { try { return +localStorage.getItem('mdstudio-cap-' + dir) || 0; } catch { return 0; } };
-  const caps = { up: read('up') };
+  const METER_MIN = 1024 * 1024, CHUNK = 8 * 1024 * 1024, WINDOW_MS = 2500;
   const bytes = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
   const make = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
-  // Holds the average at the cap by waiting after each piece.
-  function pacer(dir) {
-    let due = 0;
-    return async n => {
-      if (!caps[dir]) return;
-      due = Math.max(due, performance.now() - 250) + n / caps[dir] * 1000;
-      const wait = due - performance.now();
-      if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
-    };
-  }
   const icon = name => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '/assets/icons/sprite.svg#' + name); s.append(u); return s;
@@ -41,7 +27,7 @@ const Xfer = (() => {
     const samples = [[performance.now(), 0]];
     let sent = '', rate = '';
     const line = () => { done.textContent = rate ? `${sent} · ${rate}` : sent; };
-    ring.type = 'button'; ring.ariaLabel = name; ring.title = name;
+    ring.type = 'button'; ring.ariaLabel = words.min; ring.title = name;
     ring.append(pct);
     info.append(make('b', '', name), done);
     head.append(ring, info, min, close);
@@ -50,27 +36,7 @@ const Xfer = (() => {
     box.append(head, state, acts);
     min.onclick = () => dock(box, true);
     close.onclick = () => box.remove();
-    let foot = null;
-    if (dir === 'up') {
-      const range = make('input', 'xcap'), cap = make('span', 'xlimit');
-      foot = make('div', 'xfoot');
-      range.type = 'range'; range.min = 0; range.max = STEPS.length - 1; range.ariaLabel = words.cap;
-      const at = STEPS.indexOf(caps.up);
-      range.value = at < 0 ? STEPS.length - 1 : at;
-      const label = () => { cap.textContent = caps.up ? bytes(caps.up) + '/s' : words.max; };
-      range.oninput = () => {
-        caps.up = STEPS[range.value]; label();
-        try { localStorage.setItem('mdstudio-cap-up', caps.up); } catch {}
-      };
-      label();
-      foot.hidden = true;
-      foot.append(range, cap);
-      box.append(foot);
-    }
-    ring.onclick = () => {
-      if (box.classList.contains('mini')) return dock(box, false);
-      if (foot) foot.hidden = !foot.hidden;
-    };
+    ring.onclick = () => dock(box, !box.classList.contains('mini'));
     return {
       box,
       /** Shows a status line and replaces the card's buttons. `end` stops the spinner and offers close. */
@@ -83,6 +49,8 @@ const Xfer = (() => {
         if (end) { rate = ''; line(); }
       },
       set(n) {
+        // Nobody sees a hidden tab: skip the DOM work, but keep the final state.
+        if (document.hidden && n < total) return;
         const now = performance.now();
         samples.push([now, n]);
         while (samples.length > 2 && now - samples[0][0] > WINDOW_MS) samples.shift();
@@ -105,10 +73,9 @@ const Xfer = (() => {
     x.send(blob);
   });
   async function upload(url, file, view) {
-    const pace = pacer('up');
     let at = 0;
     for (;;) {
-      const end = Math.min(file.size, at + (caps.up ? BLOCK : FAST_CHUNK));
+      const end = Math.min(file.size, at + CHUNK);
       const x = await put(url, file.slice(at, end), file.size ? `bytes ${at}-${end - 1}/${file.size}` : '', n => view?.set(at + n));
       if (x.status === 200 || x.status === 201) { view?.set(file.size); return; }
       // 308: Drive wants more. Range says how much it kept, which may be less than was sent.
@@ -116,32 +83,21 @@ const Xfer = (() => {
       const kept = /-(\d+)$/.exec(x.getAllResponseHeaders().toLowerCase().includes('range:') ? x.getResponseHeader('Range') : '');
       const next = kept ? +kept[1] + 1 : end;
       if (next <= at) throw new Error('Drive 308');
-      await pace(next - at);
       view?.set(next); // progress events can be missing on fast or cached links
       at = next;
     }
   }
-  // Reads a response body piece by piece.
-  async function stream(response, view, write) {
-    const reader = response.body.getReader();
-    let n = 0;
+  // Pieces are folded into Blobs as they arrive, so the browser can move them off the JS heap.
+  async function blob(response, view) {
+    const reader = response.body.getReader(), done = [];
+    let parts = [], held = 0, n = 0;
     for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return n;
-      await write(value);
-      n += value.length;
+      const piece = await reader.read();
+      if (piece.done) return new Blob([...done, ...parts]);
+      parts.push(piece.value); held += piece.value.length; n += piece.value.length;
+      if (held >= CHUNK) { done.push(new Blob(parts)); parts = []; held = 0; }
       view?.set(n);
     }
   }
-  // Pieces are folded into Blobs as they arrive, so the browser can move them off the JS heap.
-  async function blob(response, view) {
-    const done = [];
-    let parts = [], held = 0;
-    await stream(response, view, value => {
-      parts.push(value); held += value.length;
-      if (held >= FAST_CHUNK) { done.push(new Blob(parts)); parts = []; held = 0; }
-    });
-    return new Blob([...done, ...parts]);
-  }
-  return { meter, upload, blob, stream };
+  return { meter, upload, blob };
 })();

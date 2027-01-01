@@ -58,13 +58,15 @@ function renderRate() {
   const rem = rate.rem !== null ? rate.rem : lim;
   if (rate.reset > Date.now()) {
     el.textContent = t('gh.rate.t', { n: rem, l: lim, t: fmtTimer(rate.reset - Date.now()) });
-    if (!rateTimer) rateTimer = setInterval(renderRate, 1000);
+    if (!rateTimer && !document.hidden) rateTimer = setInterval(renderRate, 1000);
   } else {
     el.textContent = t('gh.rate', { n: rem, l: lim });
     stopRateTimer();
   }
   el.dataset.low = rem <= 10 ? '1' : '';
 }
+// The countdown only ticks while someone can see it.
+document.addEventListener('visibilitychange', () => document.hidden ? stopRateTimer() : renderRate());
 function readRateHeaders(r) {
   const remH = r.headers.get('X-RateLimit-Remaining');
   const limH = r.headers.get('X-RateLimit-Limit');
