@@ -479,6 +479,15 @@ pin.addEventListener('keydown', e => {
   else if (e.key === 'Enter') { e.preventDefault(); run(sel); }
 });
 pal.addEventListener('mousedown', e => { if (e.target === pal) closePal(); });
+// Keep Tab focus inside the modal palette.
+pal.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const f = [...pal.querySelectorAll('input, button, [tabindex]:not([tabindex="-1"])')].filter(x => !x.hidden && x.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !pal.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !pal.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+});
 $('#btn-palette').addEventListener('click', openPal);
 
 /* focus mode (desktop) */
@@ -492,12 +501,13 @@ function toggleFocus() {
 // e.code, not e.key: Alt and Shift change the typed character on some layouts.
 const VIEW_KEYS = { KeyE: 'editor', KeyS: 'split', KeyP: 'preview' };
 const typing = el => !!el.closest?.('input:not([type="checkbox"]):not([type="radio"]), textarea:not([readonly]), select, [contenteditable="true"]');
+const interactive = el => !!el.closest?.('button, a[href], summary, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])');
 document.addEventListener('keydown', e => {
   if (e.repeat || e.defaultPrevented || !pal.hidden) return;
   const mod = e.ctrlKey || e.metaKey, alt = e.altKey && !mod, view = VIEW_KEYS[e.code];
   let run;
   // Plain Shift+letter is a capital while typing, so there it needs Alt as well.
-  if (view && !mod && e.shiftKey && (e.altKey || !typing(e.target))) run = () => $(`#modes [data-mode="${view}"]`).click();
+  if (view && !mod && e.shiftKey && (e.altKey || (!typing(e.target) && !interactive(e.target)))) run = () => $(`#modes [data-mode="${view}"]`).click();
   // Browsers keep Ctrl+N and Ctrl+Shift+T for themselves in a normal tab; Alt+N and Alt+T always reach the page.
   else if (e.code === 'KeyN' && !e.shiftKey && (mod ? !e.altKey : e.altKey)) run = click('btn-new');
   else if (e.code === 'KeyT' && ((mod && e.shiftKey && !e.altKey) || (alt && !e.shiftKey))) run = () => setFmtHidden(!fmtHidden, true);
@@ -523,7 +533,6 @@ document.addEventListener('keydown', e => {
   else if (k === 'f' && e.shiftKey && !mq.matches) { e.preventDefault(); toggleFocus(); }
 });
 
-$('#btn-auto').addEventListener('click', () => MD.toast(t('msg.autonote')));
 $('#btn-lang').addEventListener('click', () => setTimeout(() => { setFmtHidden(fmtHidden); titles(); upd(); if (window.MD && MD.renderRate) MD.renderRate(); }, 0));
 (window.MD ? MD.ready : Promise.resolve()).then(() => { setFmtHidden(fmtHidden); titles(); syncNav(); upd(); });
 })();

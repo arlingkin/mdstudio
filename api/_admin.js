@@ -1,13 +1,14 @@
 // Admin dashboard actions behind POST /api/notes. api/notes.js calls this only after checking me.admin.
 // I/O: (res, me, body) -> JSON. Mail recipients are read from the sealed store, never from the request.
-// Limit: the overview loads every account at once; paginate server-side if it nears Vercel's 4.5 MB reply cap.
+// Limit: the overview returns at most MAX_ACCOUNTS accounts, newest sign-ins first;
+// add server-side paging if more are needed.
 const a = require('./_auth');
 const db = require('./_store');
 const n = require('./_notes');
 const { K } = n;
 
 const ACTIONS = new Set(['admin', 'view', 'takedown', 'restore', 'dismiss', 'block', 'unblock', 'purge', 'mail']);
-const CHUNK = 200, SCAN_ROUNDS = 200, LOG_MAX = 100, LOG_SHOWN = 30;
+const CHUNK = 200, SCAN_ROUNDS = 200, LOG_MAX = 100, LOG_SHOWN = 30, MAX_ACCOUNTS = 300;
 const MAX_REASON = 300, MAX_SUBJECT = 150, MAX_MAIL = 5000;
 const MAIL_URL = 'https://api.brevo.com/v3/smtp/email', MAIL_TIMEOUT_MS = 10000, MAILS_PER_HOUR = 30;
 
@@ -51,11 +52,13 @@ const overview = async res => {
     keys.forEach(k => ids.add(k.slice(prefix.length)));
     cursor = String(next);
   } while (cursor !== '0' && ++rounds < SCAN_ROUNDS);
-  const [rawEmails, rawSeen, banned, log] = await db.pipeline([['HGETALL', K.emails], ['HGETALL', K.seen], ['SMEMBERS', K.banned], ['LRANGE', K.log, 0, LOG_SHOWN - 1]]);
+  const [rawEmails, rawSeen, banned, activity] = await db.pipeline([['HGETALL', K.emails], ['HGETALL', K.seen], ['SMEMBERS', K.banned], ['LRANGE', K.log, 0, LOG_SHOWN - 1]]);
   const emails = toMap(rawEmails), seen = toMap(rawSeen), blocked = new Set(banned);
   [...emails.keys(), ...banned].forEach(id => ids.add(id));
 
-  const list = [...ids];
+  // Bound Redis fan-out and response size; show the most recently active accounts first.
+  const all = [...ids];
+  const list = all.sort((x, y) => (Number(seen.get(y)) || 0) - (Number(seen.get(x)) || 0)).slice(0, MAX_ACCOUNTS);
   const owned = await batch(list.map(id => ['SMEMBERS', K.mine(id)]));
   const flat = list.flatMap((id, i) => owned[i].map(slug => ({ id, slug })));
   const meta = await batch(flat.map(x => ['EVAL', META, 2, K.note(x.slug), K.reporters(x.slug)]));
@@ -69,8 +72,8 @@ const overview = async res => {
       id, email: a.open(emails.get(id) || ''), seen: Number(seen.get(id)) || 0,
       blocked: blocked.has(id), owner: n.isAdmin(id), notes: notes.get(id)
     })),
-    log: log.map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean),
-    mail: mailReady(), truncated: cursor !== '0'
+    log: activity.map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean),
+    mail: mailReady(), truncated: cursor !== '0' || all.length > list.length
   });
 };
 

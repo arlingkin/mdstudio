@@ -14,7 +14,8 @@ module.exports = async (req, res) => {
       const image = og.render({ title, body, path: '/' + slug });
       res.statusCode = 200;
       res.setHeader('Content-Type', 'image/png');
-      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+      // Short shared TTL so a takedown stops appearing in social previews quickly.
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
       return res.end(image);
     }
   } catch (e) { console.error('api/og-note failed:', e.message); }

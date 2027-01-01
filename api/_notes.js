@@ -55,7 +55,7 @@ const login = async (res, idToken) => {
   let to = '/notes?login=failed';
   if (valid) {
     const id = userId(p.email);
-    const session = a.seal(JSON.stringify({ k: 'notes', id: userId(p.email), exp: Date.now() + SESSION_SECONDS * 1000 }));
+    const session = a.seal(JSON.stringify({ k: 'notes', id, exp: Date.now() + SESSION_SECONDS * 1000 }));
     await remember(id, p.email);
     res.setHeader('Set-Cookie', [a.cookie('ms_oauth', ''), cookie(session, SESSION_SECONDS)]);
     to = '/notes';

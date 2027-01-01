@@ -19,7 +19,18 @@ const open = s => {
 };
 const parse = h => Object.fromEntries((h || '').split(/;\s*/).filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
 const cookie = (n, v, o = {}) => `${n}=${v}; Path=${o.path || '/api/auth'}; HttpOnly; Secure; SameSite=${o.lax ? 'Lax' : 'Strict'}; Max-Age=${o.age ?? 0}`;
-const origin = req => process.env.APP_ORIGIN || `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
+// APP_ORIGIN is the trusted origin for OAuth redirect_uri and canonical links.
+// When absent, fall back to a strictly validated host so a malformed proxy header
+// cannot inject characters into URLs.
+const origin = req => {
+  if (process.env.APP_ORIGIN) return process.env.APP_ORIGIN.replace(/\/$/, '');
+  const h = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  if (!/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(h) || h.startsWith('.') || h.includes('..')) {
+    throw Object.assign(new Error('config: origin'), { code: 'config' });
+  }
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  return `${proto === 'http' ? 'http' : 'https'}://${h}`;
+};
 const send = (res, code, body) => {
   res.statusCode = code;
   res.setHeader('Cache-Control', 'no-store');

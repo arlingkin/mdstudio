@@ -95,6 +95,7 @@ const edit = async slug => {
 const labels = () => {
   document.querySelectorAll('[data-k]').forEach(x => { x.textContent = t(x.dataset.k); });
   $('title').placeholder = t('title'); $('slug').placeholder = t('slug'); $('body').placeholder = t('body');
+  $('title').ariaLabel = t('title'); $('slug').ariaLabel = t('slug'); $('body').ariaLabel = t('body');
   document.querySelectorAll('[data-tip]').forEach(x => tip(x, t(x.dataset.tip)));
   tip($('submit'), t(editing ? 'save' : 'create'));
   $('submit').replaceChildren(icon(editing ? 'save' : 'rocket'));

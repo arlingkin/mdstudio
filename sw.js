@@ -1,6 +1,6 @@
 'use strict';
 // Offline shell: precache core files, then stale-while-revalidate for same-origin GETs.
-const V = 'mdstudio-v56';
+const V = 'mdstudio-v57';
 const CORE = ['/', '/guide', '/privacy', '/terms', '/drive', '/assets/css/drive.css', '/assets/js/drive.js', '/assets/js/xfer.js', '/assets/js/preview.js', '/site.webmanifest', '/favicon.ico', '/assets/css/tailwind.css', '/assets/css/style.css', '/assets/css/hljs.css', '/assets/css/legal.css', '/assets/css/guide.css',
   '/assets/js/i18n.js', '/assets/js/app.js', '/assets/js/github.js', '/assets/js/ui.js', '/assets/js/driveutil.js', '/assets/js/notes-side.js', '/assets/js/md-render.js', '/assets/js/visits.js', '/assets/js/legal.js', '/assets/js/motion.js',
   '/assets/vendor/marked.umd.js', '/assets/vendor/purify.min.js', '/assets/vendor/highlight.min.js',
@@ -11,7 +11,13 @@ const PAGES = ['/', '/guide', '/privacy', '/terms', '/drive'];
 const good = r => r && r.ok && r.type === 'basic' && !r.redirected;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // Cache each core file independently so one transient failure does not abort the install.
+  e.waitUntil(caches.open(V)
+    .then(c => Promise.all(CORE.map(u => {
+      const req = new Request(u, { cache: 'reload' });
+      return fetch(req).then(r => good(r) ? c.put(req, r) : undefined).catch(() => {});
+    })))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()

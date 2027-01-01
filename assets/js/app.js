@@ -279,9 +279,9 @@ async function importDrive(m, path) {
 async function openDrive() {
   try {
     await driveToken();
-    app.classList.add('tree-open');
     if (!window.MD || !MD.driveUI) throw new Error(navigator.onLine ? 'nobackend' : 'offline');
     await MD.driveUI.open();
+    app.classList.add('tree-open');
   } catch (e) { toast(errMsg(e)); }
 }
 async function saveDrive(f, copy) {
@@ -1115,7 +1115,11 @@ $('#btn-auto').addEventListener('click', () => {
   auto = !auto;
   LS.set('mdstudio-auto', auto ? '1' : '0');
   $('#btn-auto').setAttribute('aria-pressed', auto);
-  if (auto) S.files.forEach(f => { if (f.dirty) sched(f, 0); }); else { timers.forEach(clearTimeout); timers.clear(); }
+  if (auto) {
+    S.files.forEach(f => { if (f.dirty) sched(f, 0); });
+    // Only explain the Drive-only scope when there is no Drive file to autosave.
+    if (![...S.files.values()].some(f => f.src.type === 'drive')) toast(t('msg.autonote'));
+  } else { timers.forEach(clearTimeout); timers.clear(); }
 });
 addEventListener('online', () => { if (auto) S.files.forEach(f => { if (f.dirty && f.src.type === 'drive') sched(f, 0); }); syncState(); });
 addEventListener('offline', syncState);
