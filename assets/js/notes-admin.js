@@ -1,16 +1,16 @@
-// Admin dashboard on /notes: accounts by email, takedown/restore, delete, block, template mail.
+// Admin dashboard on /notes: accounts or flat note list, sort, bulk actions, takedown/restore, delete, block, template mail.
 // notes.js calls show()/paint(); the server enforces admin rights on every action. UI only.
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
 const PAGE = 20;
 const T = {
-  en: { dash: 'Admin dashboard', refresh: 'Refresh', search: 'Search email, link, or title', f_all: 'All', f_reported: 'Reported', f_down: 'Taken down', f_blocked: 'Blocked', more: 'Show more', log: 'Activity log', close: 'Close',
+  en: { dash: 'Admin dashboard', v_acc: 'By account', v_notes: 'All notes', sort: 'Sort', s_attention: 'Needs attention', s_new: 'Newest', s_big: 'Largest', all: 'Select all shown', picked: 'selected', refresh: 'Refresh', search: 'Search email, link, or title', f_all: 'All', f_reported: 'Reported', f_down: 'Taken down', f_blocked: 'Blocked', more: 'Show more', log: 'Activity log', close: 'Close',
     accounts: 'accounts', notes: 'notes', reports: 'reported', down: 'taken down', blocked: 'blocked', you: 'you', unknown: 'Email not recorded yet', seen: 'last sign-in', empty: 'Nothing matches.',
     view: 'View', takedown: 'Take down', restore: 'Restore', del: 'Delete', dismiss: 'Dismiss reports', mail: 'Send email', block: 'Block', unblock: 'Unblock', purge: 'Delete all data', confirm: 'Tap again to confirm',
     reason: 'Reason (shown to the owner)', takeOnly: 'Take down only', takeMail: 'Take down + email', compose: 'Email', template: 'Template', language: 'Language', subject: 'Subject', message: 'Message', mailApp: 'Open in mail app', send: 'Send', sent: 'Email sent.', done: 'Done.', noMail: 'Direct sending is not set up (BREVO_API_KEY, MAIL_FROM). Use your mail app.', truncated: 'Too many keys: the list is incomplete.',
     e_rate: 'Too many emails. Wait a while.', e_mail: 'The mail provider rejected the message.', e_mail_config: 'Email sending is not set up.', e_no_email: 'No email recorded for this account.', e_input: 'Fill in subject and message.', e_forbidden: 'Not allowed.', e_missing: 'Note not found.', e_login: 'Please sign in again.', e_fail: 'Something went wrong. Try again.' },
-  id: { dash: 'Dashboard admin', refresh: 'Muat ulang', search: 'Cari email, link, atau judul', f_all: 'Semua', f_reported: 'Dilaporkan', f_down: 'Diturunkan', f_blocked: 'Diblokir', more: 'Tampilkan lagi', log: 'Riwayat aktivitas', close: 'Tutup',
+  id: { dash: 'Dashboard admin', v_acc: 'Per akun', v_notes: 'Semua catatan', sort: 'Urutkan', s_attention: 'Perlu ditindak', s_new: 'Terbaru', s_big: 'Terbesar', all: 'Pilih semua yang tampil', picked: 'dipilih', refresh: 'Muat ulang', search: 'Cari email, link, atau judul', f_all: 'Semua', f_reported: 'Dilaporkan', f_down: 'Diturunkan', f_blocked: 'Diblokir', more: 'Tampilkan lagi', log: 'Riwayat aktivitas', close: 'Tutup',
     accounts: 'akun', notes: 'catatan', reports: 'dilaporkan', down: 'diturunkan', blocked: 'diblokir', you: 'kamu', unknown: 'Email belum tercatat', seen: 'terakhir masuk', empty: 'Tidak ada yang cocok.',
     view: 'Lihat', takedown: 'Turunkan', restore: 'Pulihkan', del: 'Hapus', dismiss: 'Abaikan laporan', mail: 'Kirim email', block: 'Blokir', unblock: 'Buka blokir', purge: 'Hapus semua data', confirm: 'Ketuk lagi untuk konfirmasi',
     reason: 'Alasan (terlihat oleh pemilik)', takeOnly: 'Turunkan saja', takeMail: 'Turunkan + email', compose: 'Email', template: 'Template', language: 'Bahasa', subject: 'Subjek', message: 'Pesan', mailApp: 'Buka di aplikasi email', send: 'Kirim', sent: 'Email terkirim.', done: 'Selesai.', noMail: 'Kirim langsung belum diatur (BREVO_API_KEY, MAIL_FROM). Pakai aplikasi email.', truncated: 'Kunci terlalu banyak: daftar tidak lengkap.',
@@ -33,7 +33,8 @@ const t = k => T[lang()][k] || T[lang()].e_fail;
 const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
 const when = ms => ms ? new Date(ms).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' }) : '';
 let ctx = null, data = null, filter = 'all', shown = PAGE, msgKey = '', mailing = null, taking = null, request = 0;
-const open = new Set();
+const open = new Set(), picked = new Set();
+let view_ = 'accounts', order = 'attention', visible = [], busy = false;
 
 const say = (key, box = 'a-msg') => { if (box === 'a-msg') msgKey = key; $(box).textContent = key ? t(key) : ''; };
 const act = async (action, extra) => {
@@ -83,7 +84,8 @@ const compose = (acc, { slug = '', reason = '', template = 'warning' } = {}) => 
   $('d-mail').showModal();
 };
 const takedown = async notify => {
-  const { acc, slug } = taking, reason = $('k-reason').value.trim();
+  const { acc, slug, list } = taking, reason = $('k-reason').value.trim();
+  if (list) { $('d-take').close(); return bulk('takedown', list, { reason }); }
   $('k-only').disabled = $('k-mail').disabled = true;
   const r = await ctx.api('takedown', { slug, reason });
   $('k-only').disabled = $('k-mail').disabled = false;
@@ -93,7 +95,47 @@ const takedown = async notify => {
   if (notify) compose(acc, { slug, reason, template: 'takedown' });
 };
 
-const noteRow = (acc, n) => {
+const askTakedown = (target, label) => {
+  taking = target; $('k-slug').textContent = label; $('k-reason').value = ''; say('', 'k-msg');
+  $('k-mail').hidden = !!target.list; $('k-mail').disabled = !target.acc?.email; $('d-take').showModal();
+};
+/** Runs one action over several notes, then reloads once. Stops at the first error. */
+const bulk = async (action, slugs, extra) => {
+  if (busy || !slugs.length) return;
+  busy = true; paintBulk();
+  let error = '';
+  for (const slug of slugs) {
+    const r = await ctx.api(action, { slug, ...extra });
+    if (r.error) { error = r.error; break; }
+    picked.delete(slug);
+  }
+  busy = false;
+  say(error ? 'e_' + error : 'done');
+  await ctx.reload();
+};
+// Only rows on screen count, so a filtered-out selection is never acted on.
+const chosen = test => visible.filter(x => picked.has(x.n.slug) && test(x.n)).map(x => x.n.slug);
+const paintBulk = () => {
+  const bar = $('a-bulk');
+  bar.hidden = view_ !== 'notes' || !visible.length;
+  if (bar.hidden) return;
+  const all = el('input'), label = el('label', 'a-all'), count = chosen(() => true).length;
+  all.type = 'checkbox'; all.checked = count === visible.length;
+  all.addEventListener('change', () => { visible.forEach(x => all.checked ? picked.add(x.n.slug) : picked.delete(x.n.slug)); paintList(); });
+  label.append(all, el('span', '', count ? count + ' ' + t('picked') : t('all')));
+  const add = (icon, key, test, run, sure) => {
+    const b = iconButton(icon, key, () => run(chosen(test)), sure);
+    b.disabled = busy || !chosen(test).length;
+    return b;
+  };
+  bar.replaceChildren(label,
+    add('eye-off', 'takedown', n => !n.taken, list => askTakedown({ list }, list.length + ' ' + t('notes'))),
+    add('refresh-cw', 'restore', n => n.taken, list => bulk('restore', list)),
+    add('check', 'dismiss', n => n.reports, list => bulk('dismiss', list)),
+    add('trash-2', 'del', () => true, list => bulk('delete', list), true));
+};
+
+const noteRow = (acc, n, flat) => {
   const row = el('div', 'a-note'), info = el('div', 'a-info'), btns = el('span', 'note-btns');
   info.append(el('span', '', n.title || n.slug), el('small', '', '/' + n.slug + ' · ' + (n.bytes / 1024).toFixed(1) + ' KB · ' + when(n.updated)));
   if (n.taken) info.append(el('small', '', t('down') + ' ' + when(n.taken) + (n.reason ? ': ' + n.reason : '')));
@@ -101,11 +143,17 @@ const noteRow = (acc, n) => {
   btns.append(iconButton('eye', 'view', () => view(n.slug)));
   if (n.taken) btns.append(iconButton('refresh-cw', 'restore', () => act('restore', { slug: n.slug })));
   else btns.append(iconButton('eye-off', 'takedown', () => {
-    taking = { acc, slug: n.slug }; $('k-slug').textContent = '/' + n.slug; $('k-reason').value = ''; say('', 'k-msg');
-    $('k-mail').disabled = !acc.email; $('d-take').showModal();
+    askTakedown({ acc, slug: n.slug }, '/' + n.slug);
   }));
   if (n.reports) btns.append(iconButton('check', 'dismiss', () => act('dismiss', { slug: n.slug })));
   btns.append(iconButton('trash-2', 'del', () => act('delete', { slug: n.slug }), true));
+  if (flat) {
+    info.append(el('small', '', who(acc)));
+    const box = el('input');
+    box.type = 'checkbox'; box.checked = picked.has(n.slug); box.setAttribute('aria-label', n.title || n.slug);
+    box.addEventListener('change', () => { box.checked ? picked.add(n.slug) : picked.delete(n.slug); paintBulk(); });
+    row.append(box);
+  }
   row.append(info, btns);
   return row;
 };
@@ -142,14 +190,33 @@ const matches = () => {
       if (!notes.length) return [];
     }
     return [{ acc, notes }];
-  }).sort((x, y) => Number(y.notes.some(n => n.reports)) - Number(x.notes.some(n => n.reports)) || y.acc.seen - x.acc.seen);
+  });
 };
+// Each key reads a list of notes plus the account's last sign-in; bigger sorts first.
+const SORTS = {
+  attention: (notes, seen) => [notes.reduce((s, n) => s + n.reports, 0), seen],
+  new: notes => [Math.max(0, ...notes.map(n => n.updated || 0))],
+  big: notes => [notes.reduce((s, n) => s + Number(n.bytes), 0)]
+};
+const sorted = (rows, notesOf) => rows.map(row => ({ row, k: SORTS[order](notesOf(row), row.acc.seen) }))
+  .sort((x, y) => y.k[0] - x.k[0] || (y.k[1] || 0) - (x.k[1] || 0)).map(x => x.row);
 const paintList = () => {
-  const found = matches(), expand = filter === 'reported' || filter === 'down';
-  $('a-list').replaceChildren(...found.slice(0, shown).map(x => account(x, expand)));
+  const flat = view_ === 'notes', groups = matches(), expand = filter === 'reported' || filter === 'down';
+  const found = flat
+    ? sorted(groups.flatMap(({ acc, notes }) => notes.map(n => ({ acc, n }))), x => [x.n])
+    : sorted(groups, x => x.notes);
+  visible = flat ? found.slice(0, shown) : [];
+  $('a-list').replaceChildren(...found.slice(0, shown).map(x => flat ? noteRow(x.acc, x.n, true) : account(x, expand)));
   if (!found.length) $('a-list').append(el('p', '', t('empty')));
   $('a-more').hidden = found.length <= shown;
+  paintBulk();
 };
+const syncControls = () => {
+  $('a-filters').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.f === filter)));
+  $('a-views').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === view_)));
+};
+const jump = (f, v) => { filter = f; view_ = v; shown = PAGE; syncControls(); paintList(); };
+const JUMPS = { accounts: ['all', 'accounts'], notes: ['all', 'notes'], reports: ['reported', 'notes'], down: ['down', 'notes'], blocked: ['blocked', 'accounts'] };
 const paint = () => {
   document.querySelectorAll('[data-a]').forEach(x => { x.textContent = t(x.dataset.a); });
   document.querySelectorAll('[data-atip]').forEach(x => ctx && ctx.tip(x, t(x.dataset.atip)));
@@ -157,7 +224,9 @@ const paint = () => {
   if (!data) return;
   const notes = data.accounts.flatMap(x => x.notes);
   const stats = { accounts: data.accounts.length, notes: notes.length, reports: notes.filter(n => n.reports).length, down: notes.filter(n => n.taken).length, blocked: data.accounts.filter(x => x.blocked).length };
-  $('a-stats').replaceChildren(...Object.entries(stats).map(([k, v]) => { const box = el('div', 'a-stat', t(k)); box.prepend(el('b', '', String(v))); return box; }));
+  $('a-stats').replaceChildren(...Object.entries(stats).map(([k, v]) => { const box = el('button', 'a-stat', t(k)); box.type = 'button'; box.addEventListener('click', () => jump(...JUMPS[k])); box.prepend(el('b', '', String(v))); return box; }));
+  $('a-sort').replaceChildren(...Object.keys(SORTS).map(k => new Option(t('s_' + k), k, false, k === order)));
+  $('a-sort').setAttribute('aria-label', t('sort'));
   paintList();
   const emails = new Map(data.accounts.map(x => [x.id, x.email]));
   $('a-log').replaceChildren(...data.log.map(x => {
@@ -183,10 +252,13 @@ $('a-q').addEventListener('input', () => { shown = PAGE; if (data) paintList(); 
 $('a-filters').addEventListener('click', e => {
   const b = e.target.closest('[data-f]');
   if (!b || !data) return;
-  filter = b.dataset.f; shown = PAGE;
-  $('a-filters').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  paintList();
+  jump(b.dataset.f, view_);
 });
+$('a-views').addEventListener('click', e => {
+  const b = e.target.closest('[data-v]');
+  if (b && data) jump(filter, b.dataset.v);
+});
+$('a-sort').addEventListener('change', () => { order = $('a-sort').value; shown = PAGE; if (data) paintList(); });
 $('a-more').addEventListener('click', () => { shown += PAGE; paintList(); });
 $('a-refresh').addEventListener('click', () => { say(''); ctx.reload(); });
 $('k-only').addEventListener('click', () => takedown(false));

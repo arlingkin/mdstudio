@@ -33,3 +33,10 @@
 .a-dlg .btn.primary { color: var(--link); border-color: var(--link); }
 .a-dlg .btn.danger { color: #e5484d; border-color: #e5484d; }
 .a-msg:empty, #a-msg:empty { display: none; }
+.a-stat { text-align: left; background: none; cursor: pointer; }
+.a-stat:hover { border-color: var(--link); }
+.adm .a-filters select { width: auto; margin-left: auto; min-height: 36px; padding: .3rem .6rem; }
+.a-bulk { align-items: center; position: sticky; top: 0; z-index: 2; background: var(--panel); padding: .3rem 0; }
+.a-bulk[hidden] { display: none; }
+.a-all { display: flex; align-items: center; gap: .5rem; min-height: 40px; margin-right: auto; font: 12px var(--font-mono); color: var(--muted); }
+.adm .a-all input, .adm .a-note > input { width: 1.15rem; height: 1.15rem; flex: none; padding: 0; margin: 0; }
