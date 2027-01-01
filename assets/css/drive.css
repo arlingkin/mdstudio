@@ -196,3 +196,9 @@ body { background:radial-gradient(120% 420px at 50% -80px,color-mix(in srgb,var(
   .hero h1 { font-size:1.45rem; }
 }
 
+.xstate { display:block; overflow-wrap:anywhere; }
+.xacts { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:flex-end; }
+.xacts:empty, .xstate:empty { display:none; }
+.xfer.end .xring::after { display:none; }
+#xfers { max-height:70dvh; overflow:auto; }
+.xfer:has(.xacts:not(:empty)) { border-radius:18px; padding-bottom:.6rem; }

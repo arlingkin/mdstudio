@@ -42,8 +42,19 @@ const Xfer = (() => {
     label();
     foot.append(range, cap);
     box.append(head, foot);
+    const state = make('small', 'xstate'), acts = make('div', 'xacts');
+    state.setAttribute('role', 'status');
+    info.append(state);
+    box.append(acts);
     return {
       box,
+      /** Shows a status line and replaces the card's buttons. `end` stops the spinner. */
+      status(text, buttons = [], end = false) {
+        state.textContent = text;
+        acts.replaceChildren(...buttons);
+        box.classList.toggle('end', end);
+        if (end) speed.textContent = '';
+      },
       set(n) {
         const now = performance.now();
         samples.push([now, n]);
@@ -84,17 +95,27 @@ const Xfer = (() => {
     }
   }
   // Reads a response body piece by piece; slowing the reads slows the download itself.
-  async function blob(response, view) {
-    const reader = response.body.getReader(), pace = pacer('down'), parts = [];
+  async function stream(response, view, write) {
+    const reader = response.body.getReader(), pace = pacer('down');
     let n = 0;
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value); n += value.length;
+      if (done) return n;
+      await write(value);
+      n += value.length;
       view?.set(n);
       await pace(value.length);
     }
-    return new Blob(parts);
   }
-  return { meter, upload, blob };
+  // Pieces are folded into Blobs as they arrive, so the browser can move them off the JS heap.
+  async function blob(response, view) {
+    const done = [];
+    let parts = [], held = 0;
+    await stream(response, view, value => {
+      parts.push(value); held += value.length;
+      if (held >= FAST_CHUNK) { done.push(new Blob(parts)); parts = []; held = 0; }
+    });
+    return new Blob([...done, ...parts]);
+  }
+  return { meter, upload, blob, stream };
 })();

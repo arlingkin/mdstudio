@@ -15,6 +15,8 @@ const T = {
   capup:['Batas kecepatan unggah','Upload speed limit'], capdown:['Batas kecepatan unduh','Download speed limit'], max:['Maks','Max'],
   copylink:['Salin link','Copy link'], copied:['Link tersalin. Aksesnya mengikuti izin berbagi','Link copied. Access follows sharing permissions'],
   preview:['Pratinjau','Preview'], toobig:['Terlalu besar untuk pratinjau','Too large to preview'],
+  dlrun:['Mengunduh…','Downloading…'], dlwhere:['Simpan ke mana?','Save where?'], dldefault:['Folder Unduhan','Downloads folder'], dlpick:['Pilih lokasi…','Choose location…'],
+  dlsent:['Selesai. Cek folder Unduhan browser.','Done. Check the browser’s Downloads folder.'], dlsaved:['Tersimpan: ','Saved: '], dlstop:['Dibatalkan','Cancelled'], dlretry:['Ulangi','Retry'], dlagain:['Simpan lagi','Save again'], dlnative:['Unduh lewat browser','Download via browser'],
   download:['Unduh','Download'], openin:['Buka di Drive','Open in Drive'], close:['Tutup','Close'], binary:['Berkas biner: pratinjau hex','Binary file: hex preview'],
 };
 const t = k => T[k][EN ? 1 : 0];
@@ -428,7 +430,7 @@ async function upload(files) {
   busy(true);
   for (const f of files) {
     const view = Xfer.meter('up', f.name, f.size, { cap: t('capup'), max: t('max') });
-    if (view) $('#xfers').replaceChildren(view.box);
+    if (view) { document.querySelectorAll('#xfers .xfer.up').forEach(x => x.remove()); $('#xfers').append(view.box); }
     try {
     note(t('uploading') + f.name);
     const r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', json('POST', { name: f.name, parents: [parent] }));

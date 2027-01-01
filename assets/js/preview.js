@@ -102,6 +102,8 @@ async function preview(x) {
         fetching = false;
       };
     }
+    // Large files go through the download card, which shows progress and asks where to save.
+    if (+x.size > 1048576) { save.href = '#'; save.onclick = e => { e.preventDefault(); dlg.close(); download(x); }; }
     actions.replaceChildren(open, save);
     // Decode at most HEAD_BYTES unless it is an archive, so a large file is never copied twice.
     const fallback = async () => {
@@ -124,23 +126,72 @@ async function preview(x) {
   } finally { clearTimeout(timer); }
 }
 
-// Small files are fetched with the session token; large ones go to the browser's own downloader, off the heap.
+const STALL_MS = 60000;
+const saveLink = (href, name) => { const a = el('a'); a.href = href; if (name) a.download = name; a.rel = 'noopener'; a.click(); };
+
+// Up to 1 MB saves silently. Larger files always show a card with progress, status and cancel; where the browser
+// has a save dialog, the person first picks between the Downloads folder and a location of their own.
 async function download(x) {
-  const save = (href, name) => { const a = el('a'); a.href = href; if (name) a.download = name; a.rel = 'noopener'; a.click(); };
-  if (!(+x.size < PREVIEW_MAX)) { if (x.webContentLink) save(x.webContentLink); else window.open(x.webViewLink, '_blank', 'noopener'); return; }
-  const meter = Xfer.meter('down', x.name, +x.size, { cap: t('capdown'), max: t('max') });
-  if (meter) document.querySelector('#xfers').append(meter.box); else note(t('loading'));
-  try {
-    const r = await api(`${G}/files/${encodeURIComponent(x.id)}?alt=media`, { signal: AbortSignal.timeout(PREVIEW_TIMEOUT * 5) });
-    const url = URL.createObjectURL(new Blob([await Xfer.blob(r, meter)], { type: 'application/octet-stream' }));
-    save(url, x.name);
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    if (!meter) note('');
-  } catch (e) { fail(e); }
-  finally { meter?.box.remove(); }
+  const src = `${G}/files/${encodeURIComponent(x.id)}?alt=media`;
+  const view = Xfer.meter('down', x.name, +x.size, { cap: t('capdown'), max: t('max') });
+  if (!view) {
+    note(t('loading'));
+    try {
+      const url = URL.createObjectURL(new Blob([await (await api(src, { signal: AbortSignal.timeout(STALL_MS) })).blob()], { type: 'application/octet-stream' }));
+      saveLink(url, x.name);
+      setTimeout(() => URL.revokeObjectURL(url), STALL_MS);
+      note('');
+    } catch (e) { fail(e); }
+    return;
+  }
+  const button = (key, run) => { const b = el('button', t(key), 'btn'); b.type = 'button'; b.onclick = run; return b; };
+  const close = () => button('close', () => view.box.remove());
+  document.querySelector('#xfers').append(view.box);
+
+  const run = async handle => {
+    const stop = new AbortController();
+    let stall, out;
+    const alive = () => { clearTimeout(stall); stall = setTimeout(() => stop.abort(new DOMException('timeout', 'TimeoutError')), STALL_MS); };
+    view.status(t('dlrun'), [button('cancel', () => stop.abort())]);
+    view.set(0);
+    try {
+      alive();
+      const r = await api(src, { signal: stop.signal });
+      // The stall timer restarts on every piece, so a slow but moving download is never cut off.
+      const live = { set: n => { alive(); view.set(n); } };
+      if (handle) {
+        out = await handle.createWritable();
+        await Xfer.stream(r, live, piece => out.write(piece));
+        await out.close();
+      } else {
+        const url = URL.createObjectURL(new Blob([await Xfer.blob(r, live)], { type: 'application/octet-stream' }));
+        saveLink(url, x.name);
+        // Kept long enough for a slow phone to copy the file, and for the "save again" button.
+        setTimeout(() => URL.revokeObjectURL(url), 10 * STALL_MS);
+        view.status(t('dlsent'), [button('dlagain', () => saveLink(url, x.name)), close()], true);
+        return;
+      }
+      view.status(t('dlsaved') + handle.name, [close()], true);
+    } catch (e) {
+      await out?.abort().catch(() => {});
+      const cancelled = stop.signal.aborted && stop.signal.reason?.name !== 'TimeoutError';
+      const native = x.webContentLink ? [button('dlnative', () => saveLink(x.webContentLink))] : [];
+      view.status(cancelled ? t('dlstop') : why(stop.signal.aborted ? stop.signal.reason : e), [button('dlretry', () => run(handle)), ...native, close()], true);
+    } finally { clearTimeout(stall); }
+  };
+
+  if (!window.showSaveFilePicker) return run();
+  view.status(t('dlwhere'), [
+    button('dldefault', () => run()),
+    // Called straight from the click: the save dialog needs the user gesture.
+    button('dlpick', async () => {
+      try { await run(await window.showSaveFilePicker({ suggestedName: x.name })); }
+      catch (e) { if (e.name !== 'AbortError') view.status(why(e), [button('dldefault', () => run()), close()], true); }
+    }),
+    close()
+  ], true);
 }
 
-// Tapping a file only opens this sheet: nothing is fetched until an action is chosen.
 function fileActions(x) {
   const dlg = document.querySelector('#act'), google = x.mimeType.startsWith('application/vnd.google-apps.');
   const item = (key, name, fn, cls = '') => {
