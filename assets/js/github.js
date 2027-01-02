@@ -399,6 +399,18 @@ $('#gh-tokset').addEventListener('click', () => {
 });
 
 M.renderRate = renderRate;
+// Bridge for gh-auth.js. An OAuth token overrides the pasted one; '' falls back to the pasted one.
+M.gh = {
+  api: gh, message: gm, open: go,
+  setToken(value) {
+    let pasted = '';
+    try { pasted = sessionStorage.getItem('mdstudio-ghtok') || ''; } catch {}
+    tok = value || pasted;
+    rate = { rem: null, limit: null, reset: 0 };
+    saveRate();
+    renderRate();
+  }
+};
 (async () => {
   try { const m = await DB.getMeta('gh'); if (m) Object.entries(m).forEach(([k, v]) => groups.set(k, v)); } catch {}
   await M.ready;

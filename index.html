@@ -38,6 +38,7 @@
 <script defer src="/assets/js/db.js"></script>
 <script defer src="/assets/js/app.js"></script>
 <script defer src="/assets/js/github.js"></script>
+<script defer src="/assets/js/gh-auth.js"></script>
 <script defer src="/assets/js/ui.js"></script>
 <script defer src="/assets/js/driveutil.js"></script>
 <script defer src="/assets/js/md-render.js"></script>
@@ -116,12 +117,19 @@
       </div>
     </div>
     <div id="ghwrap">
-      <div class="side-h"><button class="dx-title" type="button" id="gh-fold" aria-expanded="true" data-i18n-label="gh.fold"><svg class="ic dx-chev" aria-hidden="true"><use href="/assets/icons/sprite.svg#chevron-down"/></svg><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#github"/></svg><span data-i18n="gh.title"></span></button><button class="btn btn-i" type="button" id="gh-info" aria-expanded="false" data-i18n-label="gh.info"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#info"/></svg></button></div>
+      <div class="side-h"><button class="dx-title" type="button" id="gh-fold" aria-expanded="true" data-i18n-label="gh.fold"><svg class="ic dx-chev" aria-hidden="true"><use href="/assets/icons/sprite.svg#chevron-down"/></svg><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#github"/></svg><span data-i18n="gh.title"></span></button><button class="btn btn-i" type="button" id="gh-info" aria-expanded="false" data-i18n-label="gh.info"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#info"/></svg></button><small id="gh-mail" hidden></small><a class="btn" id="gh-auth" href="/api/auth/github?do=login" data-i18n-label="gh.auth"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#lock-open"/></svg></a></div>
       <div class="gh-pop" id="gh-pop" hidden role="dialog" data-i18n-label="gh.info"></div>
       <div class="gh-box">
       <div class="gh-row"><input class="field" id="gh-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" data-i18n-ph="gh.ph" data-i18n-label="gh.ph"><button class="btn" type="button" id="gh-go"><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#arrow-right"/></svg><span data-i18n="gh.go"></span></button></div>
       <p class="gh-hint" data-i18n="gh.hint"></p>
       <ul class="repos" id="gh-repos" data-i18n-label="gh.repos"></ul>
+      <div id="gh-acct" hidden>
+        <div class="gh-who"><span id="gh-who"></span><button class="btn" type="button" id="gh-out" data-i18n="gh.out"></button></div>
+        <div class="gh-row"><input class="field" id="gh-filter" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="gh.filter" data-i18n-label="gh.filter"></div>
+        <ul id="gh-mine" data-i18n-label="gh.mine"></ul>
+        <p class="gh-hint" id="gh-minemsg" role="status" hidden></p>
+        <button class="btn" type="button" id="gh-more" data-i18n="gh.more" hidden></button>
+      </div>
       <details id="gh-tok"><summary><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#key-round"/></svg><span data-i18n="gh.token"></span></summary>
         <div class="gh-row"><input class="field" id="gh-tokin" type="password" autocomplete="off" spellcheck="false" data-i18n-label="gh.token"><button class="btn" type="button" id="gh-tokset" data-i18n="gh.tokset"></button></div>
       </details>

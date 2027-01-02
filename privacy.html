@@ -62,7 +62,7 @@
 <li>Cookie <code>ms_rt</code>: the encrypted Google refresh token described above.</li>
 </ul></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#github"/></svg><span>GitHub</span></h2>
-<p>Repositories are read from api.github.com and raw.githubusercontent.com directly by your browser. If you commit, requests go to GitHub with the token you provided. The token is not sent to our server.</p></section>
+<p>Repositories are read from api.github.com and raw.githubusercontent.com directly by your browser. If you commit, requests go to GitHub with the token you provided. A token you paste is not sent to our server. If you use Authorize GitHub, our server exchanges the sign-in code with GitHub and keeps the access token only in an encrypted HttpOnly cookie (up to 30 days); your browser receives it in memory to call GitHub. The sign-in asks for repository and email access. Sign out revokes the token.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#link"/></svg><span>Images and external links</span></h2>
 <p>Markdown can embed images by https URL, including CDNs, badges, charts and GIFs. When such a document is previewed, your browser requests the image directly from that host, which can see your IP address and user agent. mdstudio sends no referrer with these requests. Relative image paths are resolved locally from your workspace and are never sent anywhere. The <i>preview site</i> sandbox may also load https images.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#globe"/></svg><span>Server and hosting</span></h2>
@@ -107,7 +107,7 @@
 <li>Cookie <code>ms_rt</code>: refresh token Google terenkripsi seperti dijelaskan di atas.</li>
 </ul></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#github"/></svg><span>GitHub</span></h2>
-<p>Repositori dibaca dari api.github.com dan raw.githubusercontent.com langsung oleh browsermu. Jika kamu commit, request dikirim ke GitHub dengan token yang kamu berikan. Token tidak dikirim ke server kami.</p></section>
+<p>Repositori dibaca dari api.github.com dan raw.githubusercontent.com langsung oleh browsermu. Jika kamu commit, request dikirim ke GitHub dengan token yang kamu berikan. Token yang kamu tempel tidak dikirim ke server kami. Jika memakai Authorize GitHub, server kami menukar kode login dengan GitHub dan menyimpan access token hanya di cookie HttpOnly terenkripsi (maksimal 30 hari); browsermu menerimanya di memori untuk memanggil GitHub. Login meminta akses repositori dan email. Keluar akan mencabut token.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#link"/></svg><span>Gambar dan tautan eksternal</span></h2>
 <p>Markdown bisa menyematkan gambar lewat URL https, termasuk CDN, badge, grafik, dan GIF. Saat dokumen seperti itu dipratinjau, browsermu meminta gambar langsung ke host tersebut, yang bisa melihat alamat IP dan user agent-mu. mdstudio tidak mengirim referrer pada permintaan ini. Path gambar relatif diselesaikan secara lokal dari workspace-mu dan tidak pernah dikirim ke mana pun. Sandbox <i>pratinjau situs</i> juga bisa memuat gambar https.</p></section>
 <section class="l-sec"><h2><svg class="ic" aria-hidden="true"><use href="/assets/icons/sprite.svg#globe"/></svg><span>Server dan hosting</span></h2>

@@ -58,6 +58,7 @@ PY
 
 echo "== 4/5 mocked API tests =="
 node tests/api.test.cjs
+node tests/github-auth.test.cjs
 
 echo "== 5/5 whitespace =="
 git diff --check
