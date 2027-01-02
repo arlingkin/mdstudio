@@ -131,12 +131,24 @@ function cached(k, mk) {
   if (imgCache.size > 100) { const [k0, v0] = imgCache.entries().next().value; imgCache.delete(k0); v0.then(u => u && URL.revokeObjectURL(u)); }
   return pr;
 }
-async function driveImg(dir, p) {
-  if (!dirIds.has(dir)) return null;
-  await driveToken(true);
+// Folder listing, shared by concurrent images and reused for a minute.
+function driveList(dir) {
   let d = dlist.get(dir);
   if (!d || Date.now() - d.t > 60000) { d = { t: Date.now(), v: DriveSource.list(dir) }; dlist.set(dir, d); d.v.catch(() => dlist.delete(dir)); }
-  const m = (await d.v).find(x => !x.folder && x.path === p);
+  return d.v;
+}
+// Folder ids are known only for folders already listed, so list ancestors until this one appears.
+async function driveDir(dir) {
+  if (dirIds.has(dir)) return true;
+  const up = dirOf(dir);
+  if (!up || !await driveDir(up)) return false;
+  await driveList(up);
+  return dirIds.has(dir);
+}
+async function driveImg(dir, p) {
+  await driveToken(true);
+  if (!await driveDir(dir)) return null;
+  const m = (await driveList(dir)).find(x => !x.folder && x.path === p);
   if (!m || +m.size > maxBytes(p)) return null;
   return cached('d:' + m.id + ':' + m.version, async () => new Blob([await (await dapi(`${G}/files/${m.id}?alt=media`)).blob()], { type: MEDIAT[ext(p)] }));
 }
