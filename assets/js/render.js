@@ -176,6 +176,7 @@ function imgMiss(im, ref) {
   const remote = /^(?:https?:)?\/\//i.test(ref), el = document.createElement(remote ? 'a' : 'span');
   el.className = 'img-miss';
   el.textContent = im.alt || im.title || base(ref.split(/[?#]/)[0]) || 'image';
+  el.dataset.ref = ref;
   el.title = t(remote ? 'img.remote' : 'img.missing') + ': ' + ref;
   if (remote) { el.href = ref; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
   im.replaceWith(el);
@@ -256,6 +257,7 @@ async function hydrateMermaid(root, th, gen) {
     } catch {
       document.getElementById('d' + id)?.remove();
       pre.classList.add('mm-err');
+      pre.dataset.mmerr = '';
       pre.title = t('md.mmerr');
     }
   }
@@ -356,5 +358,15 @@ function render() {
   else if (isMd(f.path)) { wrap.className = 'codewrap pv-' + env.theme(); renderMd(f.content); } else renderCode(f.content, f.path);
 }
 
-return { render };
+// A language switch only changes labels, so update them in place: rebuilding the preview is slow.
+function relabel() {
+  const each = (sel, fn) => $$(sel, doc).concat($$(sel, hlc)).forEach(fn);
+  each('.md-alert-t', el => { const k = /md-alert-(\w+)/.exec(el.parentElement.className); if (k) el.textContent = t('md.' + k[1]); });
+  each('.img-miss[data-ref]', el => { el.title = t(el.matches('a') ? 'img.remote' : 'img.missing') + ': ' + el.dataset.ref; });
+  each('pre[data-mmerr]', el => { el.title = t('md.mmerr'); });
+  $$('.cp').forEach(b => { b.title = b.ariaLabel = t('act.copy'); });
+  each('.toc > strong', el => { el.textContent = t('toc.title'); });
+}
+
+return { render, relabel };
 };

@@ -376,7 +376,7 @@ const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
 const joinP = (dir, rel) => { const o = dir.split('/').filter(Boolean); for (const s of rel.split('/')) { if (s === '..') o.pop(); else if (s && s !== '.') o.push(s); } return o.join('/'); };
 const dlist = new Map(); // Drive folder listings cached for relative media
 // Preview rendering lives in render.js; it gets app state and helpers from here.
-const { render } = createRenderer({
+const { render, relabel } = createRenderer({
   $$, esc, t, S, handles, doc, pv, hlc, wrap, cur, base, ext, isMd, isPlain, dirOf, joinP,
   dirIds, dlist, driveToken, dapi, DriveSource, G,
   theme: () => theme
@@ -733,7 +733,10 @@ for (const id of ['#btn-glogout', '#btn-dlogout']) $(id).addEventListener('click
 $('#btn-theme').addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
 $('#btn-accent').addEventListener('click', () => setAccent(ACCENTS[(ACCENTS.indexOf(accent) + 1) % ACCENTS.length], true));
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-$('#btn-lang').addEventListener('click', () => { lang = lang === 'en' ? 'id' : 'en'; LS.set('mdstudio-lang', lang); applyI18n(); renderAll(); });
+$('#btn-lang').addEventListener('click', () => { lang = lang === 'en' ? 'id' : 'en'; LS.set('mdstudio-lang', lang);
+  // Not renderAll(): that reloads the editor and re-renders the whole preview.
+  applyI18n(); renderTabs(); renderTree(); syncState(); relabel(); if (MD.afterRender) MD.afterRender();
+});
 $('#btn-tree').addEventListener('click', () => app.classList.toggle('tree-open'));
 new MutationObserver(() => $('#btn-tree').setAttribute('aria-expanded', app.classList.contains('tree-open'))).observe(app, { attributes: true, attributeFilter: ['class'] });
 document.addEventListener('keydown', e => {
